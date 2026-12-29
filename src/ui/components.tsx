@@ -576,7 +576,7 @@ export function Segmented<T extends string>(props: {
             <AppText
               variant={big ? 'headline' : 'bodyStrong'}
               color={active ? palette.primary : palette.muted}
-              style={{ textAlign: 'center' }}
+              style={{ textAlign: 'center', fontSize: 12 }}
             >
               {option.label}
             </AppText>
