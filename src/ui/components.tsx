@@ -332,10 +332,11 @@ export function Avatar(props: { name: string; color: string; size?: number }) {
 }
 
 export function ProgressBar(props: { ratio: number; color: string; height?: number }) {
+  const rtl = useRtl();
   const ratio = Math.max(0, Math.min(1, props.ratio));
   const height = props.height ?? 8;
   return (
-    <View style={[styles.track, { height }]}>
+    <View style={[styles.track, { height, flexDirection: rtl ? 'row-reverse' : 'row' }]}>
       <View style={[styles.fill, { width: `${ratio * 100}%`, height, backgroundColor: props.color }]} />
     </View>
   );
