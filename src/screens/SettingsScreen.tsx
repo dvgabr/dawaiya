@@ -9,16 +9,21 @@ import { sendTestNotification } from '../notifications/scheduler';
 import { useApp } from '../state/AppState';
 import { AppText, Button, Card, Segmented, Stepper } from '../ui/components';
 import { palette, space } from '../ui/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function SettingsScreen() {
   const app = useApp();
   const { lang, rtl, settings } = app;
+  const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const permissionText = t(lang, permissionLabelKey(app.permission));
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: space(32) + insets.bottom }]}
+        showsVerticalScrollIndicator={false}
+      >
         <AppText variant="display" rtl={rtl} style={{ marginBottom: space(5) }}>
           {t(lang, 'settings')}
         </AppText>

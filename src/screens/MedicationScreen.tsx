@@ -1,11 +1,17 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import type { MedForm, Medication } from '../domain/types';
-import { MED_FORMS } from '../domain/types';
+import type { FoodTiming, MedForm, Medication } from '../domain/types';
+import { FOOD_TIMINGS, MED_FORMS } from '../domain/types';
 import { normalizeTimes } from '../domain/schedule';
 import { addDaysToKey, dateKeyOf } from '../domain/time';
-import { formLabel, formatMonthYear, formatTimeParts, t } from '../i18n/strings';
+import {
+  foodTimingKeys,
+  formLabel,
+  formatMonthYear,
+  formatTimeParts,
+  t,
+} from '../i18n/strings';
 import { newId } from '../db/db';
 import { useApp } from '../state/AppState';
 import {
@@ -20,6 +26,7 @@ import {
   TimePickerSheet,
 } from '../ui/components';
 import { palette, radius, space } from '../ui/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function MedicationScreen(props: {
   personId: string;
@@ -28,6 +35,7 @@ export function MedicationScreen(props: {
 }) {
   const app = useApp();
   const { lang, rtl } = app;
+  const insets = useSafeAreaInsets();
   const editing = props.medication;
 
   const [name, setName] = useState(editing?.name ?? '');
@@ -40,6 +48,7 @@ export function MedicationScreen(props: {
   const [trackStock, setTrackStock] = useState(editing ? editing.dosesLeft !== null : false);
   const [dosesLeft, setDosesLeft] = useState(editing?.dosesLeft ?? 30);
   const [notes, setNotes] = useState(editing?.notes ?? '');
+  const [foodTiming, setFoodTiming] = useState<FoodTiming | null>(editing?.foodTiming ?? null);
   const [pickerFor, setPickerFor] = useState<number | 'new' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,6 +71,7 @@ export function MedicationScreen(props: {
       startDate,
       durationDays: ongoing ? null : Math.max(1, durationDays),
       dosesLeft: trackStock ? Math.max(0, dosesLeft) : null,
+      foodTiming,
       notes: notes.trim(),
       createdAt: editing?.createdAt ?? new Date().toISOString(),
     };
@@ -95,7 +105,7 @@ export function MedicationScreen(props: {
   return (
     <View style={styles.screen}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: space(36) + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -129,6 +139,17 @@ export function MedicationScreen(props: {
             onChangeText={setDose}
             placeholder={t(lang, 'dosePlaceholder')}
             rtl={rtl}
+          />
+        </Card>
+
+        <Card style={{ marginBottom: space(3) }}>
+          <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
+            {t(lang, 'foodTiming')}
+          </AppText>
+          <Chips
+            options={FOOD_TIMINGS.map((value) => ({ value, label: t(lang, foodTimingKeys[value]) }))}
+            value={foodTiming ?? 'any'}
+            onChange={(value) => setFoodTiming(value)}
           />
         </Card>
 
@@ -295,7 +316,7 @@ export function MedicationScreen(props: {
         ) : null}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: space(4) + insets.bottom }]}>
         <Button label={t(lang, 'save')} icon="checkmark" onPress={() => void save()} />
       </View>
 

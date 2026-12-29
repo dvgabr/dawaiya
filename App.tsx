@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { I18nManager, Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
+import { I18nManager, Pressable, StyleSheet, View } from 'react-native';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ReadexPro_400Regular,
   ReadexPro_500Medium,
@@ -13,6 +14,7 @@ import {
 import type { Person } from './src/domain/types';
 import { t } from './src/i18n/strings';
 import { AppProvider, useApp } from './src/state/AppState';
+import { AnalyticsScreen } from './src/screens/AnalyticsScreen';
 import { PeopleScreen } from './src/screens/PeopleScreen';
 import { PersonEditorScreen } from './src/screens/PersonEditorScreen';
 import { PersonScreen } from './src/screens/PersonScreen';
@@ -27,7 +29,7 @@ import { palette, radius, shadows, space, tint } from './src/ui/theme';
 I18nManager.allowRTL(false);
 I18nManager.forceRTL(false);
 
-type Tab = 'today' | 'people' | 'settings';
+type Tab = 'today' | 'people' | 'analytics' | 'settings';
 
 type Route =
   | { name: 'tabs' }
@@ -38,22 +40,23 @@ type Route =
 const TAB_ICONS: Record<Tab, IconName> = {
   today: 'today-outline',
   people: 'people-outline',
+  analytics: 'stats-chart-outline',
   settings: 'settings-outline',
 };
 
 const TAB_ICONS_ACTIVE: Record<Tab, IconName> = {
   today: 'today',
   people: 'people',
+  analytics: 'stats-chart',
   settings: 'settings',
 };
 
 function Shell() {
   const app = useApp();
   const { lang, rtl } = app;
+  const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('today');
   const [route, setRoute] = useState<Route>({ name: 'tabs' });
-
-  const topInset = Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 52;
 
   const findPerson = (personId?: string): Person | undefined =>
     personId ? app.people.find((item) => item.id === personId) : undefined;
@@ -79,6 +82,7 @@ function Shell() {
           <TodayScreen
             onOpenPerson={(id) => setRoute({ name: 'person', personId: id })}
             onAddPerson={() => setRoute({ name: 'personEditor' })}
+            onQuickAdd={(id) => setRoute({ name: 'medication', personId: id })}
           />
         );
       }
@@ -110,11 +114,13 @@ function Shell() {
         />
       );
     }
+    if (tab === 'analytics') return <AnalyticsScreen />;
     if (tab === 'settings') return <SettingsScreen />;
     return (
       <TodayScreen
         onOpenPerson={(id) => setRoute({ name: 'person', personId: id })}
         onAddPerson={() => setRoute({ name: 'personEditor' })}
+        onQuickAdd={(id) => setRoute({ name: 'medication', personId: id })}
       />
     );
   })();
@@ -122,16 +128,20 @@ function Shell() {
   const showTabs = route.name === 'tabs';
 
   return (
-    <View style={[styles.root, { paddingTop: topInset }]}>
+    <View style={[styles.root, { paddingTop: insets.top }]}>
       <ExpoStatusBar style="dark" />
       <View style={styles.body}>{body}</View>
       {showTabs ? (
-        <View style={styles.navWrap} pointerEvents="box-none">
+        <View
+          style={[styles.navWrap, { bottom: insets.bottom + space(3) }]}
+          pointerEvents="box-none"
+        >
           <View style={[styles.nav, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
             {(
               [
                 { key: 'today', label: t(lang, 'today') },
                 { key: 'people', label: t(lang, 'people') },
+                { key: 'analytics', label: t(lang, 'analytics') },
                 { key: 'settings', label: t(lang, 'settings') },
               ] as { key: Tab; label: string }[]
             ).map((item) => {
@@ -146,13 +156,14 @@ function Shell() {
                 >
                   <Ionicons
                     name={active ? TAB_ICONS_ACTIVE[item.key] : TAB_ICONS[item.key]}
-                    size={22}
+                    size={21}
                     color={active ? palette.primary : palette.muted}
                   />
                   <AppText
                     variant="tiny"
                     color={active ? palette.primary : palette.muted}
                     style={{ textAlign: 'center' }}
+                    numberOfLines={1}
                   >
                     {item.label}
                   </AppText>
@@ -177,19 +188,20 @@ export default function App() {
   if (!fontsLoaded) return <LoadingScreen label={t('ar', 'loading')} />;
 
   return (
-    <AppProvider>
-      <Shell />
-    </AppProvider>
+    <SafeAreaProvider>
+      <AppProvider>
+        <Shell />
+      </AppProvider>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: palette.bg },
   body: { flex: 1 },
-  navWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  navWrap: { position: 'absolute', left: 0, right: 0 },
   nav: {
     marginHorizontal: space(4),
-    marginBottom: space(4),
     padding: space(2),
     borderRadius: radius.pill,
     backgroundColor: palette.surface,

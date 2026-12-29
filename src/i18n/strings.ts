@@ -131,6 +131,34 @@ const ar = {
   coverageNone: 'مفيش تذكيرات محضّرة',
   scheduledNow: 'المجدول دلوقتي: {n}',
   loading: 'بنجهز التطبيق…',
+  foodTiming: 'الأكل',
+  foodBefore: 'قبل الأكل',
+  foodAfter: 'بعد الأكل',
+  foodWith: 'مع الأكل',
+  foodAny: 'مش مهم',
+  analytics: 'التحليلات',
+  last7: 'آخر 7 أيام',
+  last30: 'آخر 30 يوم',
+  adherence: 'الالتزام',
+  last14: 'آخر 14 يوم',
+  perPerson: 'لكل شخص',
+  byTimeOfDay: 'الجرعات الفايتة على مدار اليوم',
+  bucketMorning: 'الصبح',
+  bucketAfternoon: 'بعد الضهر',
+  bucketEvening: 'بالليل',
+  bucketNight: 'بعد نص الليل',
+  worstDay: 'أوحش يوم {date} · {n} فايتة',
+  noWorstDay: 'مفيش جرعات فايتة',
+  history: 'السجل',
+  analyticsEmptyTitle: 'لسه مفيش سجل',
+  analyticsEmptyBody: 'أول ما تسجل جرعة، هتلاقي هنا التزامك وأحسن وأوحش أيام.',
+  quickAdd: 'ضيف دواء بسرعة',
+  choosePerson: 'الدواء ده لمين؟',
+  takenShort: 'اتاخد',
+  missedShort: 'فاتت',
+  skippedShort: 'اتخطى',
+  noMissesYet: 'مفيش جرعات فايتة',
+
   doseActions: 'إجراءات الجرعة',
   remainingToday: 'جرعة فاضلة النهاردة',
   dosesTotal: 'من {n}',
@@ -271,6 +299,34 @@ const en: Record<StringKey, string> = {
   coverageNone: 'No reminders prepared',
   scheduledNow: 'Scheduled now: {n}',
   loading: 'Setting things up…',
+  foodTiming: 'Food',
+  foodBefore: 'Before food',
+  foodAfter: 'After food',
+  foodWith: 'With food',
+  foodAny: 'No preference',
+  analytics: 'Analytics',
+  last7: 'Last 7 days',
+  last30: 'Last 30 days',
+  adherence: 'Adherence',
+  last14: 'Last 14 days',
+  perPerson: 'By person',
+  byTimeOfDay: 'Missed doses by time of day',
+  bucketMorning: 'Morning',
+  bucketAfternoon: 'Afternoon',
+  bucketEvening: 'Evening',
+  bucketNight: 'Night',
+  worstDay: 'Worst day {date} · {n} missed',
+  noWorstDay: 'No missed doses',
+  history: 'History',
+  analyticsEmptyTitle: 'No history yet',
+  analyticsEmptyBody: 'Record your first dose and your adherence shows up here.',
+  quickAdd: 'Quick add',
+  choosePerson: 'Who is this medicine for?',
+  takenShort: 'Taken',
+  missedShort: 'Missed',
+  skippedShort: 'Skipped',
+  noMissesYet: 'No missed doses',
+
   doseActions: 'Dose actions',
   remainingToday: 'doses left today',
   dosesTotal: 'of {n}',
@@ -458,4 +514,17 @@ export function formatTimeParts(timeKey: string, lang: Lang): TimeParts {
   const period =
     lang === 'ar' ? (parsed.hour >= 12 ? 'م' : 'ص') : parsed.hour >= 12 ? 'PM' : 'AM';
   return { clock: `${hour12}:${mm}`, period };
+}
+
+export const foodTimingKeys = {
+  before: 'foodBefore',
+  after: 'foodAfter',
+  with: 'foodWith',
+  any: 'foodAny',
+} as const;
+
+export function foodTimingLabel(lang: Lang, timing: string | null | undefined): string | null {
+  if (!timing) return null;
+  const key = foodTimingKeys[timing as keyof typeof foodTimingKeys];
+  return key ? t(lang, key) : null;
 }

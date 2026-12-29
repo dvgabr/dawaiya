@@ -23,6 +23,10 @@ export const MED_FORMS: readonly MedForm[] = [
   'other',
 ];
 
+export type FoodTiming = 'before' | 'after' | 'with' | 'any';
+
+export const FOOD_TIMINGS: readonly FoodTiming[] = ['before', 'after', 'with', 'any'];
+
 export interface Person {
   id: string;
   name: string;
@@ -46,6 +50,8 @@ export interface Medication {
   durationDays: number | null;
   /** null means "not tracked". */
   dosesLeft: number | null;
+  /** When to take it relative to food. null/undefined means "not set". */
+  foodTiming?: FoodTiming | null;
   notes: string;
   createdAt: string;
 }

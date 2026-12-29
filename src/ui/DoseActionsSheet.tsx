@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import type { DoseItem, DoseStatus } from '../domain/types';
 import { canActOnDose } from '../domain/schedule';
-import { formatTimeParts, t } from '../i18n/strings';
+import { foodTimingLabel, formatTimeParts, t } from '../i18n/strings';
 import { useApp } from '../state/AppState';
 import { AppText, Button, Sheet, StatusLabel } from './components';
 import { palette, space } from './theme';
@@ -16,6 +16,8 @@ export function DoseActionsSheet(props: { dose: DoseItem | null; onClose: () => 
   if (!dose) return null;
 
   const parts = formatTimeParts(dose.occurrence.timeKey, lang);
+  const med = app.meds.find((item) => item.id === dose.occurrence.medicationId);
+  const food = foodTimingLabel(lang, med?.foodTiming);
   const actionable = canActOnDose(dose.status);
   const mark = (status: DoseStatus) => {
     void app.markDose(dose.occurrence, status);
@@ -26,7 +28,9 @@ export function DoseActionsSheet(props: { dose: DoseItem | null; onClose: () => 
     <Sheet visible title={dose.occurrence.medName} onClose={props.onClose} rtl={rtl}>
       <View style={{ gap: space(2), marginBottom: space(5) }}>
         <AppText variant="body" color={palette.muted} rtl={rtl}>
-          {`${parts.clock} ${parts.period} · ${dose.occurrence.dose}`}
+          {[`${parts.clock} ${parts.period}`, dose.occurrence.dose, food]
+            .filter(Boolean)
+            .join(' · ')}
         </AppText>
         <StatusLabel
           status={dose.status}

@@ -7,6 +7,7 @@ import { medsCountLabel, missedCountLabel, progressLabel, t } from '../i18n/stri
 import { useApp } from '../state/AppState';
 import { AppText, Avatar, Button, Card, EmptyState, ProgressBar } from '../ui/components';
 import { palette, space } from '../ui/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function PeopleScreen(props: {
   onOpenPerson: (personId: string) => void;
@@ -14,10 +15,14 @@ export function PeopleScreen(props: {
 }) {
   const app = useApp();
   const { lang, rtl } = app;
+  const insets = useSafeAreaInsets();
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: space(32) + insets.bottom }]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={[styles.header, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
           <AppText variant="display" rtl={rtl} style={{ flex: 1 }}>
             {t(lang, 'people')}

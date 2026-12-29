@@ -22,15 +22,20 @@ import {
   TimePill,
 } from '../ui/components';
 import { DoseActionsSheet } from '../ui/DoseActionsSheet';
-import { palette, space } from '../ui/theme';
+import { palette, radius, shadows, space } from '../ui/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PersonPickerSheet } from '../ui/PersonPickerSheet';
 
 export function TodayScreen(props: {
   onOpenPerson: (personId: string) => void;
   onAddPerson: () => void;
+  onQuickAdd: (personId: string) => void;
 }) {
   const app = useApp();
   const { lang, rtl } = app;
+  const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<DoseItem | null>(null);
+  const [picking, setPicking] = useState(false);
 
   const plan = buildDayPlan({
     people: app.people,
@@ -48,13 +53,31 @@ export function TodayScreen(props: {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <AppText variant="caption" color={palette.muted} rtl={rtl}>
-          {formatDateKeyLabel(app.dayKey, lang)}
-        </AppText>
-        <AppText variant="display" rtl={rtl} style={{ marginTop: space(1) }}>
-          {t(lang, 'todayTitle')}
-        </AppText>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: space(32) + insets.bottom }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.headerRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          <View style={{ flex: 1 }}>
+            <AppText variant="caption" color={palette.muted} rtl={rtl}>
+              {formatDateKeyLabel(app.dayKey, lang)}
+            </AppText>
+            <AppText variant="display" rtl={rtl} style={{ marginTop: space(1) }}>
+              {t(lang, 'todayTitle')}
+            </AppText>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(lang, 'quickAdd')}
+            onPress={() => {
+              if (app.people.length === 0) props.onAddPerson();
+              else setPicking(true);
+            }}
+            style={({ pressed }) => [styles.addButton, { opacity: pressed ? 0.9 : 1 }]}
+          >
+            <Ionicons name="add" size={26} color={palette.white} />
+          </Pressable>
+        </View>
 
         {app.permission && !app.permission.granted ? (
           <Card soft style={styles.banner}>
@@ -129,6 +152,11 @@ export function TodayScreen(props: {
       </ScrollView>
 
       <DoseActionsSheet dose={selected} onClose={() => setSelected(null)} />
+      <PersonPickerSheet
+        visible={picking}
+        onClose={() => setPicking(false)}
+        onPick={(personId) => props.onQuickAdd(personId)}
+      />
     </View>
   );
 }
@@ -241,6 +269,16 @@ function DoseRow(props: {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
   content: { padding: space(5), paddingBottom: space(32) },
+  headerRow: { alignItems: 'center', gap: space(3) },
+  addButton: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.control,
+    backgroundColor: palette.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.card,
+  },
   banner: { marginTop: space(4), padding: space(3) },
   bannerRow: { alignItems: 'center', gap: space(2) },
   hero: { marginTop: space(5), padding: space(6) },

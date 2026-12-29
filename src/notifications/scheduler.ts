@@ -4,9 +4,19 @@ import type { AppSettings, Occurrence, Person } from '../domain/types';
 import { MAX_SCHEDULED_NOTIFICATIONS, occurrenceKey, upcomingOccurrences } from '../domain/schedule';
 import { coverageEnd, planNotifications, type PlannedNotification } from '../domain/notifyPlan';
 import { addDaysToKey, dateKeyOf } from '../domain/time';
-import { formLabel, formatTimeLabel, t } from '../i18n/strings';
+import { foodTimingLabel, formLabel, formatTimeLabel, t } from '../i18n/strings';
 import { listLogForRange, listMedications, listPeople } from '../db/db';
 import { DOSE_CATEGORY_ID, DOSE_CHANNEL_ID } from './setup';
+
+let foodByMed = new Map<string, string | null>();
+
+export function setFoodTimingIndex(index: Map<string, string | null>): void {
+  foodByMed = index;
+}
+
+function foodTimingFor(medicationId: string): string | null {
+  return foodByMed.get(medicationId) ?? null;
+}
 
 function notificationContent(args: {
   plan: PlannedNotification;
@@ -27,10 +37,9 @@ function notificationContent(args: {
   const doseText = occurrence.dose?.trim()
     ? occurrence.dose.trim()
     : formLabel(lang, occurrence.form);
-  const body =
-    kind === 'snooze'
-      ? t(lang, 'notificationBody', { dose: doseText, time })
-      : t(lang, 'notificationBody', { dose: doseText, time });
+  const food = foodTimingLabel(lang, foodTimingFor(occurrence.medicationId));
+  const baseBody = t(lang, 'notificationBody', { dose: doseText, time });
+  const body = food ? `${baseBody} · ${food}` : baseBody;
 
   return {
     title,
@@ -96,6 +105,7 @@ export async function refreshScheduledNotifications(
   const [people, meds] = await Promise.all([listPeople(), listMedications()]);
   const todayKey = dateKeyOf(now);
   const log = await listLogForRange(todayKey, addDaysToKey(todayKey, settings.windowDays + 1));
+  setFoodTimingIndex(new Map(meds.map((med) => [med.id, med.foodTiming ?? null])));
   const occurrences = upcomingOccurrences(meds, now, settings.windowDays, MAX_SCHEDULED_NOTIFICATIONS);
   const plan = planNotifications({ occurrences, log, now });
   await Notifications.cancelAllScheduledNotificationsAsync();

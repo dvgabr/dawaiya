@@ -14,7 +14,7 @@ import type {
 import { DEFAULT_GRACE_MINUTES, DEFAULT_SNOOZE_MINUTES, DEFAULT_WINDOW_DAYS } from '../domain/schedule';
 
 const DB_NAME = 'dawaiya.db';
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 let database: SQLite.SQLiteDatabase | null = null;
 
@@ -40,7 +40,8 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
   const current = row?.user_version ?? 0;
   if (current >= SCHEMA_VERSION) return;
 
-  await db.execAsync(`
+  if (current < 1) {
+    await db.execAsync(`
     CREATE TABLE IF NOT EXISTS people (
       id TEXT PRIMARY KEY NOT NULL,
       name TEXT NOT NULL,
@@ -60,6 +61,7 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
       duration_days INTEGER,
       doses_left INTEGER,
       notes TEXT NOT NULL DEFAULT '',
+      food_timing TEXT,
       created_at TEXT NOT NULL
     );
 
@@ -87,6 +89,17 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
       value TEXT NOT NULL
     );
   `);
+
+  }
+
+  if (current < 2) {
+    // Existing installs get the new column; fresh ones already have it.
+    try {
+      await db.execAsync('ALTER TABLE medications ADD COLUMN food_timing TEXT');
+    } catch {
+      // Column already there.
+    }
+  }
 
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
@@ -172,6 +185,7 @@ interface MedicationRow {
   duration_days: number | null;
   doses_left: number | null;
   notes: string;
+  food_timing: string | null;
   created_at: string;
 }
 
@@ -194,6 +208,7 @@ function toMedication(row: MedicationRow): Medication {
     durationDays: row.duration_days,
     dosesLeft: row.doses_left,
     notes: row.notes,
+    foodTiming: (row.food_timing as Medication['foodTiming']) ?? null,
     createdAt: row.created_at,
   };
 }
@@ -219,8 +234,8 @@ export async function saveMedication(med: Medication): Promise<void> {
   const db = await getDatabase();
   await db.runAsync(
     `INSERT INTO medications
-       (id, person_id, name, dose, form, times, start_date, duration_days, doses_left, notes, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       (id, person_id, name, dose, form, times, start_date, duration_days, doses_left, notes, food_timing, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        person_id = excluded.person_id,
        name = excluded.name,
@@ -230,7 +245,8 @@ export async function saveMedication(med: Medication): Promise<void> {
        start_date = excluded.start_date,
        duration_days = excluded.duration_days,
        doses_left = excluded.doses_left,
-       notes = excluded.notes`,
+       notes = excluded.notes,
+       food_timing = excluded.food_timing`,
     med.id,
     med.personId,
     med.name,
@@ -241,6 +257,7 @@ export async function saveMedication(med: Medication): Promise<void> {
     med.durationDays,
     med.dosesLeft,
     med.notes,
+    med.foodTiming ?? null,
     med.createdAt,
   );
 }

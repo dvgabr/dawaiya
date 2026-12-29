@@ -4,7 +4,14 @@ import { Ionicons } from '@expo/vector-icons';
 
 import type { Person } from '../domain/types';
 import { isLowStock, medEndDateKey, normalizeTimes } from '../domain/schedule';
-import { daysCountLabel, dosesStockLabel, formLabel, medsCountLabel, t } from '../i18n/strings';
+import {
+  daysCountLabel,
+  dosesStockLabel,
+  foodTimingLabel,
+  formLabel,
+  medsCountLabel,
+  t,
+} from '../i18n/strings';
 import { useApp } from '../state/AppState';
 import {
   AppText,
@@ -16,6 +23,7 @@ import {
   TimePill,
 } from '../ui/components';
 import { palette, radius, space } from '../ui/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function PersonScreen(props: {
   person: Person;
@@ -26,11 +34,15 @@ export function PersonScreen(props: {
 }) {
   const app = useApp();
   const { lang, rtl } = app;
+  const insets = useSafeAreaInsets();
   const meds = app.meds.filter((med) => med.personId === props.person.id);
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: space(32) + insets.bottom }]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={[styles.topBar, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
           <IconButton
             name={rtl ? 'chevron-forward' : 'chevron-back'}
@@ -106,10 +118,15 @@ export function PersonScreen(props: {
                   <View style={[styles.meta, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                     <Ionicons name="calendar-outline" size={16} color={palette.muted} />
                     <AppText variant="tiny" color={palette.muted} rtl={rtl}>
-                      {end ? daysCountLabel(lang, med.durationDays ?? 0) : t(lang, 'ongoing')}
-                      {med.dosesLeft !== null && !isLowStock(med)
-                        ? ` · ${dosesStockLabel(lang, med.dosesLeft)}`
-                        : ''}
+                      {[
+                        end ? daysCountLabel(lang, med.durationDays ?? 0) : t(lang, 'ongoing'),
+                        foodTimingLabel(lang, med.foodTiming),
+                        med.dosesLeft !== null && !isLowStock(med)
+                          ? dosesStockLabel(lang, med.dosesLeft)
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </AppText>
                   </View>
                 </Card>
@@ -119,7 +136,7 @@ export function PersonScreen(props: {
         )}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: space(4) + insets.bottom }]}>
         <Button label={t(lang, 'addMed')} icon="add" onPress={props.onAddMed} />
       </View>
     </View>

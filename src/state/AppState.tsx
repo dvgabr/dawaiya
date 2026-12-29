@@ -102,7 +102,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const sync = useCallback(async (at: Date = new Date()) => {
     const today = dateKeyOf(at);
     const [entries, medsList] = await Promise.all([
-      listLogForRange(addDaysToKey(today, -1), addDaysToKey(today, 1)),
+      listLogForRange(addDaysToKey(today, -31), addDaysToKey(today, 1)),
       listMedications(),
     ]);
     setLog(entries);
