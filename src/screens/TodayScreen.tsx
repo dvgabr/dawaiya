@@ -279,6 +279,7 @@ function PersonSection(props: {
   );
 }
 
+
 function DoseRow(props: {
   dose: DoseItem;
   color: string;
@@ -288,52 +289,102 @@ function DoseRow(props: {
   const app = useApp();
   const { lang, rtl } = app;
   const { dose } = props;
-  const actionable = dose.status === 'due' || dose.status === 'missed' || dose.status === 'snoozed';
+
+  const actionable =
+    dose.status === 'due' ||
+    dose.status === 'missed' ||
+    dose.status === 'snoozed';
+
   const upcoming = dose.status === 'upcoming';
 
   return (
     <Pressable
       onPress={props.onPress}
       accessibilityRole="button"
-      style={[
+      style={({ pressed }) => [
         styles.doseRow,
-        !props.first ? { borderTopWidth: 1, borderTopColor: palette.line } : null,
+        !props.first && styles.doseDivider,
         { flexDirection: rtl ? 'row-reverse' : 'row' },
+        pressed && { opacity: 0.75 },
       ]}
     >
+      {/* TIME AND STATUS */}
       <View style={styles.doseSide}>
-        <TimePill timeKey={dose.occurrence.timeKey} lang={lang} color={props.color} />
-        <StatusLabel status={dose.status} lang={lang} snoozeUntil={dose.entry?.snoozeUntil ?? null} />
+        <TimePill
+          timeKey={dose.occurrence.timeKey}
+          lang={lang}
+          color={props.color}
+        />
+
+        <StatusLabel
+          status={dose.status}
+          lang={lang}
+          snoozeUntil={dose.entry?.snoozeUntil ?? null}
+        />
       </View>
 
+      {/* MEDICATION INFO */}
       <View style={styles.doseBody}>
-        <AppText variant="bodyStrong" rtl={rtl} numberOfLines={2}>
+        <AppText
+          variant="bodyStrong"
+          rtl={rtl}
+          numberOfLines={2}
+        >
           {dose.occurrence.medName}
         </AppText>
+
         {dose.occurrence.dose ? (
-          <AppText variant="tiny" color={palette.muted} rtl={rtl} numberOfLines={1}>
+          <AppText
+            variant="tiny"
+            color={palette.muted}
+            rtl={rtl}
+            numberOfLines={1}
+            // style={{ marginTop: 2 }}
+          >
             {dose.occurrence.dose}
           </AppText>
         ) : null}
       </View>
 
+      {/* ACTION BUTTON */}
       {actionable ? (
-        <RoundCheck
-          label={t(lang, 'taken')}
-          onPress={() => void app.markDose(dose.occurrence, 'taken')}
-        />
+        <View style={styles.doseAction}>
+          <RoundCheck
+            label={t(lang, 'taken')}
+            onPress={() =>
+              void app.markDose(dose.occurrence, 'taken')
+            }
+          />
+        </View>
       ) : upcoming ? (
-        <View style={styles.checkPlaceholder} />
+        <View style={styles.doseAction}>
+          <Ionicons
+            name="time-outline"
+            size={23}
+            color={palette.muted}
+          />
+        </View>
       ) : dose.status === 'taken' ? (
-        <View style={styles.doneMark}>
-          <Ionicons name="checkmark" size={20} color={palette.primary} />
+        <View style={styles.doseAction}>
+          <Ionicons
+            name="checkmark-circle"
+            size={27}
+            color={palette.primary}
+          />
         </View>
       ) : (
-        <View style={styles.doneMark} />
+        <View style={styles.doseAction}>
+          <Ionicons
+            name="ellipse-outline"
+            size={24}
+            color={palette.muted}
+          />
+        </View>
       )}
     </Pressable>
   );
 }
+
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
@@ -372,15 +423,49 @@ const styles = StyleSheet.create({
     borderTopColor: palette.line,
   },
   personHeader: { alignItems: 'center', gap: space(2.5), marginBottom: space(3) },
+
+doseRow: {
+  alignItems: 'center',
+  gap: space(3),
+  paddingVertical: space(3),
+  paddingHorizontal: space(2),
+  minHeight: 76,
+},
+
+doseDivider: {
+  borderTopWidth: StyleSheet.hairlineWidth,
+  borderTopColor: palette.line,
+},
+
+doseSide: {
+  width: 76,
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: space(1.5),
+},
+
+doseBody: {
+  flex: 1,
+  justifyContent: 'center',
+  gap: space(1),
+},
+
+doseAction: {
+  width: 32,
+  height: 32,
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+
   doseCard: { padding: space(2) },
-  doseRow: {
-    alignItems: 'center',
-    gap: space(2.5),
-    paddingVertical: space(3),
-    paddingHorizontal: space(2),
-  },
-  doseSide: { width: 76, alignItems: 'center', gap: space(1) },
-  doseBody: { flex: 1, gap: space(0.5) },
+  // doseRow: {
+  //   alignItems: 'center',
+  //   gap: space(2.5),
+  //   paddingVertical: space(3),
+  //   paddingHorizontal: space(2),
+  // },
+  // doseSide: { width: 76, alignItems: 'center', gap: space(1) },
+  // doseBody: { flex: 1, gap: space(0.5) },
   checkPlaceholder: { width: 44, height: 44 },
   doneMark: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

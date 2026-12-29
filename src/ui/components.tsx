@@ -16,6 +16,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { DisplayStatus, Lang } from '../domain/types';
 import { dateKeyOf, pad2, parseDateKey } from '../domain/time';
@@ -233,9 +234,9 @@ export function RoundCheck(props: { onPress: () => void; label: string }) {
       accessibilityRole="button"
       accessibilityLabel={props.label}
       onPress={props.onPress}
-      style={({ pressed }) => [styles.roundCheck, { opacity: pressed ? 0.85 : 1 }]}
+      style={({ pressed }) => [styles.roundCheck, { opacity: pressed ? 0.55 : 1 }]}
     >
-      <Ionicons name="checkmark" size={22} color={palette.white} />
+      <Ionicons name="checkmark" size={16} color={palette.white} />
     </Pressable>
   );
 }
@@ -491,11 +492,23 @@ export function Sheet(props: {
   footer?: React.ReactNode;
   rtl?: boolean;
 }) {
+  const insets = useSafeAreaInsets();
+  // Sheets sit on the very bottom edge, so they own the home-indicator gap and
+  // the notch. When a device reports no insets (web, or a tablet in a case) the
+  // fallback keeps the button off the edge instead of flush against it.
+  const bottomGap = insets.bottom + space(4);
+  const topGap = Math.max(insets.top, space(3));
+
   return (
     <Modal visible={props.visible} animationType="slide" transparent onRequestClose={props.onClose}>
       <View style={styles.backdrop}>
         <Pressable style={styles.backdropFill} onPress={props.onClose} />
-        <View style={styles.sheet}>
+        <View
+          style={[
+            styles.sheet,
+            { marginTop: topGap, paddingBottom: props.footer ? 0 : bottomGap },
+          ]}
+        >
           <View style={styles.handle} />
           <View style={[styles.sheetHeader, { flexDirection: props.rtl ? 'row-reverse' : 'row' }]}>
             <AppText variant="title" rtl={props.rtl} style={{ flex: 1 }}>
@@ -504,13 +517,15 @@ export function Sheet(props: {
             <IconButton name="close" onPress={props.onClose} tone="soft" size={20} />
           </View>
           <ScrollView
-            style={{ flexGrow: 0 }}
-            contentContainerStyle={{ paddingBottom: space(3) }}
+            style={{ flexGrow: 0, flexShrink: 1 }}
+            contentContainerStyle={{ paddingBottom: props.footer ? space(3) : 0 }}
             showsVerticalScrollIndicator={false}
           >
             {props.children}
           </ScrollView>
-          {props.footer ? <View style={styles.sheetFooter}>{props.footer}</View> : null}
+          {props.footer ? (
+            <View style={[styles.sheetFooter, { paddingBottom: bottomGap }]}>{props.footer}</View>
+          ) : null}
         </View>
       </View>
     </Modal>
@@ -950,10 +965,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   roundCheck: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: palette.primary,
+    width: 23,
+    height: 23,
+    borderRadius: 20,
+    backgroundColor: palette.warn,
     alignItems: 'center',
     justifyContent: 'center',
     ...shadows.card,
@@ -1048,7 +1063,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.sheet,
     paddingHorizontal: space(5),
     paddingTop: space(3),
-    paddingBottom: space(2),
     maxHeight: '92%',
     ...shadows.sheet,
   },
@@ -1061,7 +1075,7 @@ const styles = StyleSheet.create({
     marginBottom: space(3),
   },
   sheetHeader: { alignItems: 'center', gap: space(3), marginBottom: space(3) },
-  sheetFooter: { paddingTop: space(3), paddingBottom: space(4) },
+  sheetFooter: { paddingTop: space(3) },
   wheel: { height: WHEEL_ITEM * 3, overflow: 'hidden' },
   wheelItem: { height: WHEEL_ITEM, alignItems: 'center', justifyContent: 'center' },
   wheelBand: {
