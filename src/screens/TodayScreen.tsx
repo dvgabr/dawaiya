@@ -17,6 +17,7 @@ import {
   Avatar,
   Card,
   EmptyState,
+  PhoneLine,
   ProgressBar,
   RoundCheck,
   StatusLabel,
@@ -158,6 +159,14 @@ export function TodayScreen(props: {
                       .filter(Boolean)
                       .join(' · ')}
                   </AppText>
+                  {appointment.phone ? (
+                    <PhoneLine
+                      phone={appointment.phone}
+                      lang={lang}
+                      rtl={rtl}
+                      style={{ marginTop: space(1) }}
+                    />
+                  ) : null}
                   <AppText
                     variant="caption"
                     color={palette.muted}

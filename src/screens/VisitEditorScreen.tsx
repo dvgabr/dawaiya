@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Visit, VisitStatus } from '../domain/types';
 import { VISIT_STATUSES } from '../domain/types';
-import { addDaysToKey, dateKeyOf } from '../domain/time';
+import { dateKeyOf } from '../domain/time';
 import { formatDateKeyLabel, formatTimeParts, t } from '../i18n/strings';
 import { newId } from '../db/db';
 import { useApp } from '../state/AppState';
@@ -14,6 +14,7 @@ import {
   AppText,
   Button,
   Card,
+  DatePickerSheet,
   Field,
   IconButton,
   Segmented,
@@ -43,9 +44,11 @@ export function VisitEditorScreen(props: {
   const [timeKey, setTimeKey] = useState<string | null>(editing?.timeKey ?? null);
   const [doctor, setDoctor] = useState(editing?.doctor ?? '');
   const [specialty, setSpecialty] = useState(editing?.specialty ?? '');
+  const [phone, setPhone] = useState(editing?.phone ?? '');
   const [notes, setNotes] = useState(editing?.notes ?? '');
   const [status, setStatus] = useState<VisitStatus>(editing?.status ?? 'planned');
   const [pickingTime, setPickingTime] = useState(false);
+  const [pickingDate, setPickingDate] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const visitId = editing?.id ?? newId('visit');
@@ -58,6 +61,7 @@ export function VisitEditorScreen(props: {
       timeKey,
       doctor: doctor.trim(),
       specialty: specialty.trim(),
+      phone: phone.trim(),
       notes: notes.trim(),
       status,
       createdAt: editing?.createdAt ?? new Date().toISOString(),
@@ -125,21 +129,22 @@ export function VisitEditorScreen(props: {
           <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
             {t(lang, 'visitDate')}
           </AppText>
-          <View style={[styles.dateRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <IconButton
-              name={rtl ? 'chevron-forward' : 'chevron-back'}
-              tone="soft"
-              onPress={() => setDateKey((key) => addDaysToKey(key, -1))}
-            />
-            <AppText variant="bodyStrong" rtl={rtl} style={{ flex: 1, textAlign: 'center' }}>
+          <Pressable
+            onPress={() => setPickingDate(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t(lang, 'pickDate')}
+            style={[styles.dateButton, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
+            <Ionicons name="calendar-outline" size={20} color={palette.primary} />
+            <AppText variant="bodyStrong" rtl={rtl} style={{ flex: 1 }}>
               {formatDateKeyLabel(dateKey, lang)}
             </AppText>
-            <IconButton
+            <Ionicons
               name={rtl ? 'chevron-back' : 'chevron-forward'}
-              tone="soft"
-              onPress={() => setDateKey((key) => addDaysToKey(key, 1))}
+              size={16}
+              color={palette.muted}
             />
-          </View>
+          </Pressable>
 
           <AppText
             variant="caption"
@@ -188,6 +193,16 @@ export function VisitEditorScreen(props: {
             onChangeText={setSpecialty}
             rtl={rtl}
             placeholder={t(lang, 'visitSpecialty')}
+          />
+          <Field
+            label={t(lang, 'visitPhone')}
+            value={phone}
+            onChangeText={setPhone}
+            rtl={rtl}
+            ltr
+            keyboardType="phone-pad"
+            placeholder="0100 000 0000"
+            hint={t(lang, 'visitPhoneHint')}
           />
           <Field
             label={t(lang, 'notes')}
@@ -268,6 +283,15 @@ export function VisitEditorScreen(props: {
         <Button label={t(lang, 'save')} icon="checkmark" onPress={() => void save()} />
       </View>
 
+      <DatePickerSheet
+        visible={pickingDate}
+        initial={dateKey}
+        lang={lang}
+        rtl={rtl}
+        onClose={() => setPickingDate(false)}
+        onPick={setDateKey}
+      />
+
       <TimePickerSheet
         visible={pickingTime}
         initial={timeKey ?? '09:00'}
@@ -285,6 +309,16 @@ const styles = StyleSheet.create({
   content: { padding: space(5), paddingBottom: space(36) },
   topBar: { alignItems: 'center', marginBottom: space(2) },
   dateRow: { alignItems: 'center', gap: space(2) },
+  dateButton: {
+    minHeight: 56,
+    borderRadius: radius.control,
+    backgroundColor: palette.surfaceSoft,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(3),
+    paddingHorizontal: space(4),
+  },
+  placeholder: { alignItems: 'center', gap: space(2) },
   timeButton: {
     minHeight: 56,
     borderRadius: radius.control,

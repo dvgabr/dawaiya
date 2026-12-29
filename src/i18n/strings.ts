@@ -132,13 +132,20 @@ const ar = {
   scheduledNow: 'المجدول دلوقتي: {n}',
   loading: 'بنجهز التطبيق…',
   visits: 'الكشوفات',
+  callPhone: 'اتصل',
   addVisit: 'ضيف كشف',
   editVisit: 'تعديل الكشف',
   visitDate: 'التاريخ',
   visitTime: 'الوقت (اختياري)',
+  pickTime: 'اختار الوقت',
+  pickDate: 'اختار التاريخ',
+  previousMonth: 'الشهر اللي فات',
+  nextMonth: 'الشهر اللي جاي',
   visitTimeEmpty: 'اختار الوقت',
   visitDoctor: 'الدكتور أو العيادة',
   visitSpecialty: 'التخصص',
+  visitPhone: 'رقم العيادة أو الدكتور',
+  visitPhoneHint: 'لمسة على الرقم في الكارت تفتح الاتصال',
   visitStatusLabel: 'الحالة',
   visitPlanned: 'لسه',
   visitConfirmed: 'متأكد',
@@ -339,13 +346,20 @@ const en: Record<StringKey, string> = {
   scheduledNow: 'Scheduled now: {n}',
   loading: 'Setting things up…',
   visits: 'Visits',
+  callPhone: 'Call',
   addVisit: 'Add visit',
   editVisit: 'Edit visit',
   visitDate: 'Date',
   visitTime: 'Time (optional)',
+  pickTime: 'Pick a time',
+  pickDate: 'Pick a date',
+  previousMonth: 'Previous month',
+  nextMonth: 'Next month',
   visitTimeEmpty: 'Pick a time',
   visitDoctor: 'Doctor or clinic',
   visitSpecialty: 'Specialty',
+  visitPhone: 'Clinic or doctor phone',
+  visitPhoneHint: 'Tap the number on the card to call',
   visitStatusLabel: 'Status',
   visitPlanned: 'Planned',
   visitConfirmed: 'Confirmed',
@@ -509,6 +523,21 @@ export function formatDateKeyLabel(dateKey: string, lang: Lang): string {
   const month = MONTHS[lang][parsed.month - 1] ?? '';
   if (lang === 'ar') return `${weekday} ${parsed.day} ${month}`;
   return `${weekday}, ${parsed.day} ${month}`;
+}
+
+/** "ديسمبر 2026" / "December 2026" for the calendar header. */
+export function monthYearLabel(year: number, month: number, lang: Lang): string {
+  return `${MONTHS[lang][month - 1] ?? ''} ${year}`;
+}
+
+const WEEKDAY_INITIALS: Record<Lang, string[]> = {
+  ar: ['حد', 'اتن', 'تلا', 'أرب', 'خمي', 'جمع', 'سبت'],
+  en: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
+};
+
+/** Short weekday labels for a calendar header, Sunday first. */
+export function weekdayInitials(lang: Lang): string[] {
+  return WEEKDAY_INITIALS[lang];
 }
 
 export function formatMonthYear(dateKey: string, lang: Lang): string {

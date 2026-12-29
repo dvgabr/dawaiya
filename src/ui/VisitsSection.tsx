@@ -6,7 +6,7 @@ import type { Visit, VisitStatus } from '../domain/types';
 import { sortVisits } from '../domain/visits';
 import { formatDateKeyLabel, formatTimeParts, t } from '../i18n/strings';
 import { useApp } from '../state/AppState';
-import { AppText, Button, Card, IconButton, SectionTitle } from './components';
+import { AppText, Button, Card, IconButton, PhoneLine, SectionTitle } from './components';
 import { palette, radius, space, tint } from './theme';
 
 const STATUS_KEYS: Record<VisitStatus, 'visitPlanned' | 'visitConfirmed' | 'visitDone' | 'visitCancelled'> = {
@@ -136,6 +136,10 @@ function VisitCard(props: { visit: Visit; onEdit: () => void; onViewPhoto: (uri:
           </View>
           <VisitStatusChip status={visit.status} lang={lang} />
         </View>
+
+        {visit.phone ? (
+          <PhoneLine phone={visit.phone} lang={lang} rtl={rtl} style={{ marginTop: space(2) }} />
+        ) : null}
 
         {visit.notes ? (
           <AppText

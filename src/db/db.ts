@@ -14,7 +14,7 @@ import type {
 import { DEFAULT_GRACE_MINUTES, DEFAULT_SNOOZE_MINUTES, DEFAULT_WINDOW_DAYS } from '../domain/schedule';
 
 const DB_NAME = 'dawaiya.db';
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 let database: SQLite.SQLiteDatabase | null = null;
 
@@ -101,6 +101,7 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
         time_key TEXT,
         doctor TEXT NOT NULL DEFAULT '',
         specialty TEXT NOT NULL DEFAULT '',
+        phone TEXT NOT NULL DEFAULT '',
         notes TEXT NOT NULL DEFAULT '',
         status TEXT NOT NULL DEFAULT 'planned',
         created_at TEXT NOT NULL
@@ -120,6 +121,15 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
     // Existing installs get the new column; fresh ones already have it.
     try {
       await db.execAsync('ALTER TABLE medications ADD COLUMN food_timing TEXT');
+    } catch {
+      // Column already there.
+    }
+  }
+
+  if (current < 4) {
+    // Visit records gained a clinic/doctor phone number.
+    try {
+      await db.execAsync("ALTER TABLE visits ADD COLUMN phone TEXT NOT NULL DEFAULT ''");
     } catch {
       // Column already there.
     }

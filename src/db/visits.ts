@@ -8,6 +8,7 @@ interface VisitRow {
   time_key: string | null;
   doctor: string;
   specialty: string;
+  phone: string;
   notes: string;
   status: string;
   created_at: string;
@@ -32,6 +33,7 @@ function toVisit(row: VisitRow, photos: VisitPhoto[]): Visit {
     timeKey: row.time_key,
     doctor: row.doctor,
     specialty: row.specialty,
+    phone: row.phone ?? '',
     notes: row.notes,
     status: row.status as VisitStatus,
     createdAt: row.created_at,
@@ -62,14 +64,15 @@ export async function listVisits(personId?: string): Promise<Visit[]> {
 export async function saveVisit(visit: Visit): Promise<void> {
   const db = await getDatabase();
   await db.runAsync(
-    `INSERT INTO visits (id, person_id, date_key, time_key, doctor, specialty, notes, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO visits (id, person_id, date_key, time_key, doctor, specialty, phone, notes, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        person_id = excluded.person_id,
        date_key = excluded.date_key,
        time_key = excluded.time_key,
        doctor = excluded.doctor,
        specialty = excluded.specialty,
+       phone = excluded.phone,
        notes = excluded.notes,
        status = excluded.status`,
     visit.id,
@@ -78,6 +81,7 @@ export async function saveVisit(visit: Visit): Promise<void> {
     visit.timeKey,
     visit.doctor,
     visit.specialty,
+    visit.phone,
     visit.notes,
     visit.status,
     visit.createdAt,

@@ -23,6 +23,7 @@ import {
   Card,
   EmptyState,
   IconButton,
+  PhoneLine,
   TimePill,
 } from '../ui/components';
 import { VisitStatusChip, VisitsSection } from '../ui/VisitsSection';
@@ -114,6 +115,14 @@ export function PersonScreen(props: {
                     .filter(Boolean)
                     .join(' · ')}
                 </AppText>
+                {appointment.phone ? (
+                  <PhoneLine
+                    phone={appointment.phone}
+                    lang={lang}
+                    rtl={rtl}
+                    style={{ marginTop: space(1) }}
+                  />
+                ) : null}
               </View>
               <VisitStatusChip status={appointment.status} lang={lang} />
             </View>

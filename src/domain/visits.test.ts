@@ -17,6 +17,7 @@ function makeVisit(overrides: Partial<Visit> = {}): Visit {
     timeKey: '17:30',
     doctor: 'د. سامي',
     specialty: 'باطنة',
+    phone: '',
     notes: '',
     status: 'planned',
     createdAt: '2026-12-01T06:00:00.000Z',

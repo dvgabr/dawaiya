@@ -138,6 +138,8 @@ export interface Visit {
   timeKey: string | null;
   doctor: string;
   specialty: string;
+  /** Clinic or doctor phone, empty when unknown. Shown as a tap-to-call line. */
+  phone: string;
   notes: string;
   status: VisitStatus;
   createdAt: string;

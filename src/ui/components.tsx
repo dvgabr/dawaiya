@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -17,8 +18,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 
 import type { DisplayStatus, Lang } from '../domain/types';
+import { dateKeyOf, pad2, parseDateKey } from '../domain/time';
 import { useRtl } from './direction';
-import { formatTimeParts, t } from '../i18n/strings';
+import { formatDateKeyLabel, formatTimeParts, monthYearLabel, t, weekdayInitials } from '../i18n/strings';
 import {
   MIN_TOUCH,
   palette,
@@ -349,8 +351,10 @@ export function Field(props: {
   keyboardType?: TextInputProps['keyboardType'];
   multiline?: boolean;
   hint?: string;
+  /** Numbers and phone numbers always read left to right, whatever the language. */
+  ltr?: boolean;
 }) {
-  const { label, value, onChangeText, placeholder, rtl, keyboardType, multiline, hint } = props;
+  const { label, value, onChangeText, placeholder, rtl, keyboardType, multiline, hint, ltr } = props;
   return (
     <View style={{ marginBottom: space(4) }}>
       <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(2) }}>
@@ -368,7 +372,7 @@ export function Field(props: {
           {
             fontFamily: typography.body.fontFamily,
             textAlign: rtl ? 'right' : 'left',
-            writingDirection: rtl ? 'rtl' : 'ltr',
+            writingDirection: ltr ? 'ltr' : rtl ? 'rtl' : 'ltr',
             minHeight: multiline ? 104 : MIN_TOUCH + 12,
           },
         ]}
@@ -679,6 +683,185 @@ function TimePickerContent(props: {
   );
 }
 
+/* ------------------------------------------------------------------ phone */
+
+/** A phone number you can tap to dial. Digits stay LTR inside Arabic text. */
+export function PhoneLine(props: { phone: string; lang: Lang; rtl?: boolean; style?: StyleProp<ViewStyle> }) {
+  const contextRtl = useRtl();
+  const rtl = props.rtl ?? contextRtl;
+  const digits = props.phone.replace(/[^\d+]/g, '');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${t(props.lang, 'callPhone')} ${props.phone}`}
+      onPress={() => {
+        if (digits.length > 0) void Linking.openURL(`tel:${digits}`);
+      }}
+      style={[
+        styles.phoneLine,
+        { flexDirection: rtl ? 'row-reverse' : 'row' },
+        props.style,
+      ]}
+    >
+      <Ionicons name="call-outline" size={14} color={palette.primary} />
+      <AppText
+        variant="tiny"
+        color={palette.primary}
+        style={{ writingDirection: 'ltr', textAlign: rtl ? 'right' : 'left' }}
+      >
+        {props.phone}
+      </AppText>
+    </Pressable>
+  );
+}
+
+/* ------------------------------------------------------------------ date */
+
+export function DatePickerSheet(props: {
+  visible: boolean;
+  initial: string;
+  lang: Lang;
+  rtl: boolean;
+  onPick: (dateKey: string) => void;
+  onClose: () => void;
+}) {
+  if (!props.visible) return null;
+  return <DatePickerContent {...props} />;
+}
+
+function DatePickerContent(props: {
+  initial: string;
+  lang: Lang;
+  rtl: boolean;
+  onPick: (dateKey: string) => void;
+  onClose: () => void;
+}) {
+  const { initial, lang, rtl, onPick, onClose } = props;
+  const todayKey = dateKeyOf(new Date());
+  const start = parseDateKey(initial) ?? parseDateKey(todayKey) ?? { year: 2026, month: 1, day: 1 };
+  const [cursor, setCursor] = useState({ year: start.year, month: start.month });
+  const [selected, setSelected] = useState(initial);
+
+  const daysInMonth = new Date(cursor.year, cursor.month, 0).getDate();
+  const leading = new Date(cursor.year, cursor.month - 1, 1, 12).getDay();
+  const cells: (string | null)[] = [];
+  for (let index = 0; index < leading; index += 1) cells.push(null);
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    cells.push(`${cursor.year}-${pad2(cursor.month)}-${pad2(day)}`);
+  }
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks: (string | null)[][] = [];
+  for (let index = 0; index < cells.length; index += 7) weeks.push(cells.slice(index, index + 7));
+
+  const shiftMonth = (delta: number) => {
+    setCursor((current) => {
+      const next = new Date(current.year, current.month - 1 + delta, 1, 12);
+      return { year: next.getFullYear(), month: next.getMonth() + 1 };
+    });
+  };
+
+  const weekdayLabels = weekdayInitials(lang);
+
+  return (
+    <Sheet
+      visible
+      title={t(lang, 'pickDate')}
+      onClose={onClose}
+      rtl={rtl}
+      footer={
+        <Button
+          label={t(lang, 'done')}
+          icon="checkmark"
+          onPress={() => {
+            onPick(selected);
+            onClose();
+          }}
+        />
+      }
+    >
+      <View style={[styles.calendarHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+        <IconButton
+          name={rtl ? 'chevron-forward' : 'chevron-back'}
+          tone="soft"
+          onPress={() => shiftMonth(-1)}
+          accessibilityLabel={t(lang, 'previousMonth')}
+        />
+        <AppText variant="headline" rtl={rtl} style={{ flex: 1, textAlign: 'center' }}>
+          {monthYearLabel(cursor.year, cursor.month, lang)}
+        </AppText>
+        <IconButton
+          name={rtl ? 'chevron-back' : 'chevron-forward'}
+          tone="soft"
+          onPress={() => shiftMonth(1)}
+          accessibilityLabel={t(lang, 'nextMonth')}
+        />
+      </View>
+
+      <View style={[styles.weekRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+        {weekdayLabels.map((label) => (
+          <View key={label} style={styles.dayCell}>
+            <AppText variant="tiny" color={palette.muted} style={{ textAlign: 'center' }}>
+              {label}
+            </AppText>
+          </View>
+        ))}
+      </View>
+
+      {weeks.map((week, weekIndex) => (
+        <View
+          key={`week-${weekIndex}`}
+          style={[styles.weekRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+        >
+          {week.map((dayKey, dayIndex) => {
+            if (!dayKey) return <View key={`blank-${weekIndex}-${dayIndex}`} style={styles.dayCell} />;
+            const isSelected = dayKey === selected;
+            const isToday = dayKey === todayKey;
+            return (
+              <Pressable
+                key={dayKey}
+                accessibilityRole="button"
+                accessibilityLabel={formatDateKeyLabel(dayKey, lang)}
+                onPress={() => setSelected(dayKey)}
+                style={styles.dayCell}
+              >
+                <View
+                  style={[
+                    styles.dayBubble,
+                    isToday && !isSelected ? styles.dayBubbleToday : null,
+                    isSelected ? styles.dayBubbleSelected : null,
+                  ]}
+                >
+                  <AppText
+                    variant="caption"
+                    color={isSelected ? palette.white : palette.ink}
+                    style={{ textAlign: 'center' }}
+                  >
+                    {String(Number(dayKey.slice(8, 10)))}
+                  </AppText>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+
+      <View style={{ marginTop: space(3) }}>
+        <Button
+          label={t(lang, 'todayTitle')}
+          icon="today-outline"
+          variant="ghost"
+          compact
+          onPress={() => {
+            setSelected(todayKey);
+            const parsed = parseDateKey(todayKey);
+            if (parsed) setCursor({ year: parsed.year, month: parsed.month });
+          }}
+        />
+      </View>
+    </Sheet>
+  );
+}
+
 /* ------------------------------------------------------------------ empty */
 
 export function EmptyState(props: {
@@ -838,6 +1021,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   backdrop: { flex: 1, justifyContent: 'flex-end' },
+  phoneLine: { alignItems: 'center', gap: space(1.5), paddingVertical: space(1) },
+  calendarHeader: { alignItems: 'center', gap: space(2), marginBottom: space(3) },
+  weekRow: { alignItems: 'center' },
+  dayCell: { flex: 1, alignItems: 'center', paddingVertical: space(1) },
+  dayBubble: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayBubbleToday: { borderWidth: 1.5, borderColor: palette.primary },
+  dayBubbleSelected: { backgroundColor: palette.primary },
   backdropFill: {
     position: 'absolute',
     top: 0,
