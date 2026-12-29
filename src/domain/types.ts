@@ -1,0 +1,112 @@
+export type Lang = 'ar' | 'en';
+
+export type MedForm =
+  | 'tablet'
+  | 'capsule'
+  | 'syrup'
+  | 'drops'
+  | 'injection'
+  | 'inhaler'
+  | 'sachet'
+  | 'cream'
+  | 'other';
+
+export const MED_FORMS: readonly MedForm[] = [
+  'tablet',
+  'capsule',
+  'syrup',
+  'drops',
+  'injection',
+  'inhaler',
+  'sachet',
+  'cream',
+  'other',
+];
+
+export interface Person {
+  id: string;
+  name: string;
+  color: string;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface Medication {
+  id: string;
+  personId: string;
+  name: string;
+  /** Free text, e.g. "قرص" or "5 مل". */
+  dose: string;
+  form: MedForm;
+  /** Sorted, deduped "HH:mm" strings. */
+  times: string[];
+  /** Local calendar day "YYYY-MM-DD". */
+  startDate: string;
+  /** null means ongoing (no end date). */
+  durationDays: number | null;
+  /** null means "not tracked". */
+  dosesLeft: number | null;
+  notes: string;
+  createdAt: string;
+}
+
+export type DoseStatus = 'taken' | 'skipped' | 'snoozed';
+
+export type DoseSource = 'notification' | 'app';
+
+/** One row per recorded action. Absence of a row means "nothing happened yet". */
+export interface DoseLogEntry {
+  id: string;
+  personId: string;
+  medicationId: string;
+  dateKey: string;
+  timeKey: string;
+  /** ISO timestamp of the scheduled dose. Identity of the dose, with medicationId. */
+  scheduledAt: string;
+  status: DoseStatus;
+  actionAt: string;
+  snoozeUntil: string | null;
+  source: DoseSource;
+}
+
+/** A single scheduled dose of one medication, expanded from its times. */
+export interface Occurrence {
+  key: string;
+  medicationId: string;
+  personId: string;
+  medName: string;
+  dose: string;
+  form: MedForm;
+  dateKey: string;
+  timeKey: string;
+  scheduledAt: string;
+}
+
+export type DisplayStatus = 'taken' | 'skipped' | 'snoozed' | 'missed' | 'due' | 'upcoming';
+
+export interface DoseItem {
+  occurrence: Occurrence;
+  status: DisplayStatus;
+  entry: DoseLogEntry | null;
+}
+
+export interface DayCounts {
+  total: number;
+  taken: number;
+  skipped: number;
+  missed: number;
+  remaining: number;
+}
+
+export interface PersonDay {
+  person: Person;
+  doses: DoseItem[];
+  counts: DayCounts;
+}
+
+export interface AppSettings {
+  lang: Lang;
+  snoozeMinutes: number;
+  graceMinutes: number;
+  windowDays: number;
+}

@@ -1,0 +1,353 @@
+import type { Lang, MedForm } from '../domain/types';
+import { parseDateKey, parseTimeKey } from '../domain/time';
+
+const ar = {
+  appName: 'دوايا',
+  tagline: 'تذكير ومتابعة الأدوية',
+  today: 'النهاردة',
+  people: 'الناس',
+  settings: 'الإعدادات',
+  nextDose: 'الجاي',
+  allDone: 'كل جرعات النهاردة خلصت',
+  nothingToday: 'مفيش جرعات النهاردة',
+  noPeopleTitle: 'لسه مفيش حد متسجل',
+  noPeopleBody: 'ابدأ بضيف شخص، وبعدها ضيف أدويته ومواعيدها.',
+  addFirstPerson: 'ضيف أول شخص',
+  addPerson: 'ضيف شخص',
+  editPerson: 'تعديل الشخص',
+  name: 'الاسم',
+  namePlaceholder: 'مثلاً: أحمد',
+  color: 'اللون',
+  save: 'احفظ',
+  cancel: 'إلغاء',
+  delete: 'امسح',
+  keep: 'خلاص لا',
+  deletePersonTitle: 'تمسح {name}؟',
+  deletePersonBody: 'هيتم مسح كل أدويته وسجل جرعاته. مش هينفع نرجّعها.',
+  deleteMedTitle: 'تمسح {name}؟',
+  deleteMedBody: 'هيتم مسح الدواء وسجل جرعاته.',
+  medications: 'الأدوية',
+  noMeds: 'مفيش أدوية لسه',
+  addMed: 'ضيف دواء',
+  editMed: 'تعديل الدواء',
+  medName: 'اسم الدواء',
+  medNamePlaceholder: 'مثلاً: كونكور',
+  dose: 'الجرعة',
+  dosePlaceholder: 'مثلاً: قرص / 5 مل',
+  form: 'الشكل',
+  times: 'المواعيد',
+  addTime: 'ضيف ميعاد',
+  removeTime: 'امسح الميعاد',
+  startDate: 'تاريخ البداية',
+  duration: 'المدة',
+  ongoing: 'مستمر',
+  forDays: '{n} يوم',
+  durationDays: 'عدد الأيام',
+  dosesLeft: 'الباقي من الجرعات',
+  dosesLeftHint: 'اختياري. بينقص لوحده كل مرة تسجل جرعة.',
+  notes: 'ملاحظات',
+  notesPlaceholder: 'مثلاً: بعد الأكل',
+  taken: 'أخدت',
+  skip: 'تخطيت',
+  snooze: 'أجّل',
+  undo: 'تراجع',
+  missed: 'فاتت',
+  due: 'دلوقتي',
+  upcoming: 'جاي',
+  snoozed: 'متأجل',
+  statusTaken: 'اتاخد',
+  statusSkipped: 'اتخطى',
+  statusMissed: 'فاتت',
+  statusDue: 'دلوقتي',
+  statusUpcoming: 'جاي',
+  statusSnoozed: 'متأجل لـ {time}',
+  remaining: 'الباقي {n}',
+  ofTotal: '{done} من {total}',
+  personEmptyDay: 'مفيش جرعات',
+  lowStock: 'فاضل {n} جرعة بس',
+  settingsLanguage: 'اللغة',
+  arabic: 'عربي',
+  english: 'English',
+  settingsSnooze: 'مدة التأجيل',
+  minutesShort: '{n} دقيقة',
+  settingsGrace: 'بعد قد إيه نحسب الجرعة فاتت',
+  settingsWindow: 'بنحضّر تذكيرات لقد إيه قدام',
+  daysShort: '{n} أيام',
+  notifications: 'الإشعارات',
+  notificationsAllowed: 'الإشعارات شغالة',
+  notificationsDenied: 'الإشعارات مقفولة — التذكيرات مش هتوصل',
+  notificationsUndetermined: 'لسه مسمحتش بالإشعارات',
+  enableNotifications: 'فعّل الإشعارات',
+  sendTest: 'ابعت إشعار تجربة',
+  testSent: 'اتبعت إشعار تجربة',
+  refreshSchedule: 'حدّث التذكيرات',
+  scheduleRefreshed: 'التذكيرات اتحدثت: {n}',
+  about: 'عن التطبيق',
+  aboutBody: 'كل حاجة متخزنة على الموبايل. مفيش حساب ولا سيرفر، والتطبيق شغال أوفلاين.',
+  version: 'الإصدار {v}',
+  actionHint: 'من الإشعار نفسه: أخدت / أجّل / تخطيت',
+  permissionTitle: 'الإشعارات مقفولة',
+  permissionBody: 'من غير إذن الإشعارات مش هنقدر نفكّرك. تقدر تفتحها من إعدادات الموبايل.',
+  openSettings: 'افتح إعدادات الموبايل',
+  nameRequired: 'اكتب الاسم الأول',
+  medNameRequired: 'اكتب اسم الدواء',
+  timesRequired: 'ضيف ميعاد واحد على الأقل',
+  timePickerTitle: 'اختار الميعاد',
+  hours: 'الساعة',
+  minutes: 'الدقيقة',
+  done: 'تم',
+  selectPerson: 'لمين؟',
+  noDosesScheduled: 'مفيش جرعات متسجلة',
+  deletePersonAction: 'امسح الشخص',
+  deleteMedAction: 'امسح الدواء',
+  todayTitle: 'النهاردة',
+  refresh: 'حدّث',
+  notificationTitle: '{person} · {med}',
+  notificationBody: '{dose} — {time}',
+  notificationBodyNoDose: '{med} — {time}',
+  snoozeNotificationTitle: 'تأجيل: {med}',
+  testNotificationTitle: 'إشعار تجربة',
+  testNotificationBody: 'لو شفت ده، يبقى الإشعارات شغالة.',
+  doseAt: 'الساعة {time}',
+  savedOk: 'اتحفظ',
+  personAdded: 'اتضاف',
+  requiredField: 'مطلوب',
+  formTablet: 'قرص',
+  formCapsule: 'كبسولة',
+  formSyrup: 'شراب',
+  formDrops: 'قطرة',
+  formInjection: 'حقنة',
+  formInhaler: 'بخاخ',
+  formSachet: 'أكياس',
+  formCream: 'كريم',
+  formOther: 'تاني',
+  stockCount: 'الباقي {n}',
+  noStockTracking: 'مش متتبع',
+  graceHint: 'لو الجرعة عدّت المدة دي من غير تسجيل، بنحسبها فاتت.',
+  windowHint: 'التطبيق بيجدول تذكيرات للنافذة دي، وبيجددها كل مرة تفتحه.',
+} as const;
+
+export type StringKey = keyof typeof ar;
+
+const en: Record<StringKey, string> = {
+  appName: 'Dawaiya',
+  tagline: 'Medicine reminders',
+  today: 'Today',
+  people: 'People',
+  settings: 'Settings',
+  nextDose: 'Next',
+  allDone: 'All doses done today',
+  nothingToday: 'No doses today',
+  noPeopleTitle: 'Nobody added yet',
+  noPeopleBody: 'Start by adding a person, then add their medicines and times.',
+  addFirstPerson: 'Add the first person',
+  addPerson: 'Add person',
+  editPerson: 'Edit person',
+  name: 'Name',
+  namePlaceholder: 'e.g. Ahmed',
+  color: 'Colour',
+  save: 'Save',
+  cancel: 'Cancel',
+  delete: 'Delete',
+  keep: 'Keep',
+  deletePersonTitle: 'Delete {name}?',
+  deletePersonBody: 'All their medicines and dose history will be deleted. This cannot be undone.',
+  deleteMedTitle: 'Delete {name}?',
+  deleteMedBody: 'The medicine and its dose history will be deleted.',
+  medications: 'Medicines',
+  noMeds: 'No medicines yet',
+  addMed: 'Add medicine',
+  editMed: 'Edit medicine',
+  medName: 'Medicine name',
+  medNamePlaceholder: 'e.g. Concor',
+  dose: 'Dose',
+  dosePlaceholder: 'e.g. 1 tablet / 5 ml',
+  form: 'Form',
+  times: 'Times',
+  addTime: 'Add time',
+  removeTime: 'Remove time',
+  startDate: 'Start date',
+  duration: 'Duration',
+  ongoing: 'Ongoing',
+  forDays: '{n} days',
+  durationDays: 'Number of days',
+  dosesLeft: 'Doses left',
+  dosesLeftHint: 'Optional. Goes down by one each time a dose is recorded.',
+  notes: 'Notes',
+  notesPlaceholder: 'e.g. after food',
+  taken: 'Taken',
+  skip: 'Skip',
+  snooze: 'Snooze',
+  undo: 'Undo',
+  missed: 'Missed',
+  due: 'Due',
+  upcoming: 'Later',
+  snoozed: 'Snoozed',
+  statusTaken: 'Taken',
+  statusSkipped: 'Skipped',
+  statusMissed: 'Missed',
+  statusDue: 'Due now',
+  statusUpcoming: 'Later',
+  statusSnoozed: 'Snoozed to {time}',
+  remaining: '{n} left',
+  ofTotal: '{done} of {total}',
+  personEmptyDay: 'No doses',
+  lowStock: '{n} doses left',
+  settingsLanguage: 'Language',
+  arabic: 'عربي',
+  english: 'English',
+  settingsSnooze: 'Snooze length',
+  minutesShort: '{n} min',
+  settingsGrace: 'Mark a dose missed after',
+  settingsWindow: 'Prepare reminders ahead',
+  daysShort: '{n} days',
+  notifications: 'Notifications',
+  notificationsAllowed: 'Notifications are on',
+  notificationsDenied: 'Notifications are off — reminders cannot arrive',
+  notificationsUndetermined: 'Notification permission not granted yet',
+  enableNotifications: 'Turn on notifications',
+  sendTest: 'Send a test notification',
+  testSent: 'Test notification sent',
+  refreshSchedule: 'Refresh reminders',
+  scheduleRefreshed: 'Reminders refreshed: {n}',
+  about: 'About',
+  aboutBody: 'Everything is stored on this phone. No account, no server, works offline.',
+  version: 'Version {v}',
+  actionHint: 'From the notification itself: Taken / Snooze / Skip',
+  permissionTitle: 'Notifications are off',
+  permissionBody: 'Without notification permission we cannot remind you. You can turn it on in your phone settings.',
+  openSettings: 'Open phone settings',
+  nameRequired: 'Enter a name',
+  medNameRequired: 'Enter the medicine name',
+  timesRequired: 'Add at least one time',
+  timePickerTitle: 'Pick a time',
+  hours: 'Hour',
+  minutes: 'Minute',
+  done: 'Done',
+  selectPerson: 'For whom?',
+  noDosesScheduled: 'No doses scheduled',
+  deletePersonAction: 'Delete person',
+  deleteMedAction: 'Delete medicine',
+  todayTitle: 'Today',
+  refresh: 'Refresh',
+  notificationTitle: '{person} · {med}',
+  notificationBody: '{dose} — {time}',
+  notificationBodyNoDose: '{med} — {time}',
+  snoozeNotificationTitle: 'Snoozed: {med}',
+  testNotificationTitle: 'Test notification',
+  testNotificationBody: 'If you can see this, notifications work.',
+  doseAt: 'at {time}',
+  savedOk: 'Saved',
+  personAdded: 'Added',
+  requiredField: 'Required',
+  formTablet: 'Tablet',
+  formCapsule: 'Capsule',
+  formSyrup: 'Syrup',
+  formDrops: 'Drops',
+  formInjection: 'Injection',
+  formInhaler: 'Inhaler',
+  formSachet: 'Sachet',
+  formCream: 'Cream',
+  formOther: 'Other',
+  stockCount: '{n} left',
+  noStockTracking: 'Not tracked',
+  graceHint: 'A dose not recorded within this window counts as missed.',
+  windowHint: 'The app schedules reminders for this window and refreshes them each time it opens.',
+};
+
+const dictionaries: Record<Lang, Record<StringKey, string>> = { ar, en };
+
+export function t(lang: Lang, key: StringKey, vars?: Record<string, string | number>): string {
+  const template = dictionaries[lang][key] ?? ar[key] ?? String(key);
+  if (!vars) return template;
+  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match,
+  );
+}
+
+export const formKeys: Record<MedForm, StringKey> = {
+  tablet: 'formTablet',
+  capsule: 'formCapsule',
+  syrup: 'formSyrup',
+  drops: 'formDrops',
+  injection: 'formInjection',
+  inhaler: 'formInhaler',
+  sachet: 'formSachet',
+  cream: 'formCream',
+  other: 'formOther',
+};
+
+export function formLabel(lang: Lang, form: MedForm): string {
+  return t(lang, formKeys[form] ?? 'formOther');
+}
+
+const WEEKDAYS: Record<Lang, string[]> = {
+  ar: ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'],
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+};
+
+const MONTHS: Record<Lang, string[]> = {
+  ar: [
+    'يناير',
+    'فبراير',
+    'مارس',
+    'أبريل',
+    'مايو',
+    'يونيو',
+    'يوليو',
+    'أغسطس',
+    'سبتمبر',
+    'أكتوبر',
+    'نوفمبر',
+    'ديسمبر',
+  ],
+  en: [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ],
+};
+
+/** 12-hour clock with an Arabic or English meridiem. */
+export function formatTimeLabel(timeKey: string, lang: Lang): string {
+  const parsed = parseTimeKey(timeKey);
+  if (!parsed) return timeKey;
+  const isPm = parsed.hour >= 12;
+  const hour12 = parsed.hour % 12 === 0 ? 12 : parsed.hour % 12;
+  const minute = parsed.minute < 10 ? `0${parsed.minute}` : String(parsed.minute);
+  if (lang === 'ar') return `${hour12}:${minute} ${isPm ? 'م' : 'ص'}`;
+  return `${hour12}:${minute} ${isPm ? 'PM' : 'AM'}`;
+}
+
+export function formatTimeFromDate(date: Date, lang: Lang): string {
+  const hour = date.getHours();
+  const minute = date.getMinutes() < 10 ? `0${date.getMinutes()}` : String(date.getMinutes());
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+  if (lang === 'ar') return `${hour12}:${minute} ${hour >= 12 ? 'م' : 'ص'}`;
+  return `${hour12}:${minute} ${hour >= 12 ? 'PM' : 'AM'}`;
+}
+
+export function formatDateKeyLabel(dateKey: string, lang: Lang): string {
+  const parsed = parseDateKey(dateKey);
+  if (!parsed) return dateKey;
+  const date = new Date(parsed.year, parsed.month - 1, parsed.day, 12, 0, 0, 0);
+  const weekday = WEEKDAYS[lang][date.getDay()] ?? '';
+  const month = MONTHS[lang][parsed.month - 1] ?? '';
+  if (lang === 'ar') return `${weekday} ${parsed.day} ${month}`;
+  return `${weekday}, ${parsed.day} ${month}`;
+}
+
+export function formatMonthYear(dateKey: string, lang: Lang): string {
+  const parsed = parseDateKey(dateKey);
+  if (!parsed) return dateKey;
+  return `${parsed.day} ${MONTHS[lang][parsed.month - 1] ?? ''} ${parsed.year}`;
+}
