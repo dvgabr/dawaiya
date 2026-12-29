@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { buildPersonDay } from '../domain/schedule';
 import { medsCountLabel, missedCountLabel, progressLabel, t } from '../i18n/strings';
 import { useApp } from '../state/AppState';
-import { AppText, Avatar, Button, Card, EmptyState, ProgressBar } from '../ui/components';
+import { AppText, Avatar, Button, Card, EmptyState, PageHeader, ProgressBar } from '../ui/components';
 import { palette, space } from '../ui/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -23,18 +23,17 @@ export function PeopleScreen(props: {
         contentContainerStyle={[styles.content, { paddingBottom: space(32) + insets.bottom }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.header, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          <AppText variant="display" rtl={rtl} style={{ flex: 1 }}>
-            {t(lang, 'people')}
-          </AppText>
-          <Button
-            label={t(lang, 'addPerson')}
-            icon="add"
-            compact
-            variant="tonal"
-            onPress={props.onAddPerson}
-          />
-        </View>
+        <PageHeader
+          title={t(lang, 'people')}
+          right={
+            <Button
+              label={t(lang, 'addPerson')}
+              icon="add"
+              compact
+              onPress={props.onAddPerson}
+            />
+          }
+        />
 
         {app.people.length === 0 ? (
           <EmptyState
@@ -64,11 +63,14 @@ export function PeopleScreen(props: {
                 key={person.id}
                 onPress={() => props.onOpenPerson(person.id)}
                 accessibilityRole="button"
-                style={{ marginBottom: space(3) }}
+                style={({ pressed }) => [
+                  { marginBottom: space(3) },
+                  pressed && { opacity: 0.8 },
+                ]}
               >
-                <Card>
+                <Card style={styles.personCard}>
                   <View style={[styles.row, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                    <Avatar name={person.name} color={person.color} size={52} />
+                    <Avatar name={person.name} color={person.color} size={54} />
                     <View style={{ flex: 1 }}>
                       <AppText variant="headline" rtl={rtl}>
                         {person.name}
@@ -94,7 +96,7 @@ export function PeopleScreen(props: {
                     />
                   </View>
                   <View style={{ marginTop: space(4) }}>
-                    <ProgressBar ratio={ratio} color={person.color} />
+                    <ProgressBar ratio={ratio} color={person.color} height={7} />
                   </View>
                 </Card>
               </Pressable>
@@ -109,6 +111,6 @@ export function PeopleScreen(props: {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
   content: { padding: space(5), paddingBottom: space(32) },
-  header: { alignItems: 'center', marginBottom: space(5) },
   row: { alignItems: 'center', gap: space(3) },
+  personCard: { padding: space(4) },
 });

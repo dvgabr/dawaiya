@@ -25,7 +25,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { AppText, LoadingScreen, type IconName } from './src/ui/components';
 import { DirectionProvider } from './src/ui/direction';
-import { palette, radius, shadows, space, tint } from './src/ui/theme';
+import { palette, shadows, space } from './src/ui/theme';
 
 // Direction is handled in JS (see `rtl` in AppState), so the native layout stays
 // LTR. Otherwise a phone set to Arabic would flip our styles a second time.
@@ -182,16 +182,20 @@ function Shell() {
                   onPress={() => setTab(item.key)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
-                  style={[styles.tab, active ? styles.tabActive : null]}
+                  style={({ pressed }) => [
+                    styles.tab,
+                    active ? styles.tabActive : null,
+                    !active && pressed ? { opacity: 0.65 } : null,
+                  ]}
                 >
                   <Ionicons
                     name={active ? TAB_ICONS_ACTIVE[item.key] : TAB_ICONS[item.key]}
                     size={21}
-                    color={active ? palette.primary : palette.muted}
+                    color={active ? palette.white : palette.muted}
                   />
                   <AppText
                     variant="tiny"
-                    color={active ? palette.primary : palette.muted}
+                    color={active ? palette.white : palette.muted}
                     style={{ textAlign: 'center' }}
                     numberOfLines={1}
                   >
@@ -241,19 +245,21 @@ const styles = StyleSheet.create({
   navWrap: { position: 'absolute', left: 0, right: 0 },
   nav: {
     marginHorizontal: space(4),
-    padding: space(2),
-    borderRadius: radius.pill,
+    padding: space(1.5),
+    borderRadius: 28,
     backgroundColor: palette.surface,
     gap: space(1),
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.line,
     ...shadows.floating,
   },
   tab: {
     flex: 1,
     minHeight: 56,
-    borderRadius: radius.pill,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space(1),
+    gap: space(0.5),
   },
-  tabActive: { backgroundColor: tint(palette.primary, 0.1) },
+  tabActive: { backgroundColor: palette.primary },
 });

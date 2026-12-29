@@ -24,6 +24,7 @@ import {
   IconButton,
   Segmented,
   Stepper,
+  SubHeader,
   TimePickerSheet,
 } from '../ui/components';
 import { palette, radius, space } from '../ui/theme';
@@ -117,18 +118,12 @@ export function MedicationScreen(props: {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.topBar, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          <IconButton
-            name="close"
-            onPress={props.onDone}
-            tone="soft"
-            accessibilityLabel={t(lang, 'cancel')}
-          />
-        </View>
-
-        <AppText variant="title" rtl={rtl} style={{ marginBottom: space(5) }}>
-          {editing ? t(lang, 'editMed') : t(lang, 'addMed')}
-        </AppText>
+        <SubHeader
+          title={editing ? t(lang, 'editMed') : t(lang, 'addMed')}
+          onBack={props.onDone}
+          backIcon="close"
+          style={{ marginBottom: space(5) }}
+        />
 
         <Card style={{ marginBottom: space(3) }}>
           <Field
@@ -357,7 +352,6 @@ export function MedicationScreen(props: {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
   content: { padding: space(5), paddingBottom: space(36) },
-  topBar: { alignItems: 'center', marginBottom: space(2) },
   timeRow: { alignItems: 'center', gap: space(2) },
   timeButton: {
     flex: 1,
@@ -375,8 +369,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    padding: space(5),
-    paddingBottom: space(8),
+    paddingHorizontal: space(5),
+    paddingTop: space(4),
     backgroundColor: palette.bg,
   },
 });

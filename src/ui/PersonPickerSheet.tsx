@@ -17,7 +17,7 @@ export function PersonPickerSheet(props: {
 
   return (
     <Sheet visible={props.visible} title={t(lang, 'choosePerson')} onClose={props.onClose} rtl={rtl}>
-      <View style={{ gap: space(2), paddingBottom: space(4) }}>
+      <View style={{ gap: space(2.5), paddingBottom: space(4) }}>
         {app.people.map((person) => (
           <Pressable
             key={person.id}
@@ -31,9 +31,9 @@ export function PersonPickerSheet(props: {
                 flexDirection: rtl ? 'row-reverse' : 'row',
                 alignItems: 'center',
                 gap: space(3),
-                padding: space(3),
+                padding: space(3.5),
                 borderRadius: radius.control,
-                backgroundColor: pressed ? palette.surfaceSoft : palette.surfaceSoft,
+                backgroundColor: pressed ? palette.primaryTint : palette.surfaceSoft,
               },
             ]}
           >

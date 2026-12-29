@@ -148,10 +148,71 @@ export function Card(props: {
 export function SectionTitle(props: { children: string; rtl?: boolean; action?: React.ReactNode }) {
   return (
     <View style={[styles.sectionTitle, { flexDirection: props.rtl ? 'row-reverse' : 'row' }]}>
-      <AppText variant="caption" color={palette.muted} rtl={props.rtl} style={{ flex: 1 }}>
+      <AppText variant="bodyStrong" color={palette.inkSoft} rtl={props.rtl} style={{ flex: 1 }}>
         {props.children}
       </AppText>
       {props.action}
+    </View>
+  );
+}
+
+export function PageHeader(props: {
+  title: string;
+  subtitle?: string;
+  right?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const rtl = useRtl();
+  return (
+    <View
+      style={[
+        styles.pageHeader,
+        { flexDirection: rtl ? 'row-reverse' : 'row' },
+        props.style,
+      ]}
+    >
+      <View style={{ flex: 1 }}>
+        {props.subtitle ? (
+          <AppText variant="caption" color={palette.muted}>
+            {props.subtitle}
+          </AppText>
+        ) : null}
+        <AppText variant="display" style={props.subtitle ? { marginTop: space(1) } : undefined}>
+          {props.title}
+        </AppText>
+      </View>
+      {props.right}
+    </View>
+  );
+}
+
+export function SubHeader(props: {
+  title: string;
+  onBack?: () => void;
+  backIcon?: IconName;
+  right?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const rtl = useRtl();
+  return (
+    <View
+      style={[
+        styles.subHeader,
+        { flexDirection: rtl ? 'row-reverse' : 'row' },
+        props.style,
+      ]}
+    >
+      {props.onBack ? (
+        <IconButton
+          name={props.backIcon ?? (rtl ? 'chevron-forward' : 'chevron-back')}
+          onPress={props.onBack}
+          tone="soft"
+        />
+      ) : null}
+      <AppText variant="title" style={{ flex: 1 }} numberOfLines={1}>
+        {props.title}
+      </AppText>
+      {props.right}
     </View>
   );
 }
@@ -183,8 +244,9 @@ export function Button(props: {
       style={({ pressed }) => [
         styles.button,
         compact ? styles.buttonCompact : styles.buttonLarge,
+        variant === 'primary' ? styles.buttonPrimary : null,
         { flexDirection: rtl ? 'row-reverse' : 'row' },
-        { backgroundColor: skin.bg, opacity: disabled ? 0.45 : pressed ? 0.9 : 1 },
+        { backgroundColor: skin.bg, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 },
         props.style,
       ]}
     >
@@ -234,9 +296,9 @@ export function RoundCheck(props: { onPress: () => void; label: string }) {
       accessibilityRole="button"
       accessibilityLabel={props.label}
       onPress={props.onPress}
-      style={({ pressed }) => [styles.roundCheck, { opacity: pressed ? 0.55 : 1 }]}
+      style={({ pressed }) => [styles.roundCheck, { opacity: pressed ? 0.7 : 1 }]}
     >
-      <Ionicons name="checkmark" size={16} color={palette.white} />
+      <Ionicons name="checkmark" size={22} color={palette.white} />
     </Pressable>
   );
 }
@@ -331,12 +393,26 @@ export function Avatar(props: { name: string; color: string; size?: number }) {
   );
 }
 
-export function ProgressBar(props: { ratio: number; color: string; height?: number }) {
+export function ProgressBar(props: {
+  ratio: number;
+  color: string;
+  height?: number;
+  trackColor?: string;
+}) {
   const rtl = useRtl();
   const ratio = Math.max(0, Math.min(1, props.ratio));
   const height = props.height ?? 8;
   return (
-    <View style={[styles.track, { height, flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+    <View
+      style={[
+        styles.track,
+        {
+          height,
+          backgroundColor: props.trackColor ?? palette.neutralTint,
+          flexDirection: rtl ? 'row-reverse' : 'row',
+        },
+      ]}
+    >
       <View style={[styles.fill, { width: `${ratio * 100}%`, height, backgroundColor: props.color }]} />
     </View>
   );
@@ -357,6 +433,7 @@ export function Field(props: {
   ltr?: boolean;
 }) {
   const { label, value, onChangeText, placeholder, rtl, keyboardType, multiline, hint, ltr } = props;
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ marginBottom: space(4) }}>
       <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(2) }}>
@@ -365,12 +442,15 @@ export function Field(props: {
       <TextInput
         value={value}
         onChangeText={onChangeText}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         placeholder={placeholder}
         placeholderTextColor={palette.muted}
         keyboardType={keyboardType}
         multiline={multiline}
         style={[
           styles.input,
+          focused ? styles.inputFocused : null,
           {
             fontFamily: typography.body.fontFamily,
             textAlign: rtl ? 'right' : 'left',
@@ -470,10 +550,10 @@ export function Chips<T extends string>(props: {
             accessibilityState={{ selected: active }}
             style={[
               styles.chip,
-              { backgroundColor: active ? palette.primaryTint : palette.surfaceSoft },
+              { backgroundColor: active ? palette.primary : palette.surfaceSoft },
             ]}
           >
-            <AppText variant="caption" color={active ? palette.primary : palette.inkSoft}>
+            <AppText variant="caption" color={active ? palette.white : palette.inkSoft}>
               {option.label}
             </AppText>
           </Pressable>
@@ -890,13 +970,15 @@ export function EmptyState(props: {
 }) {
   return (
     <View style={styles.empty}>
-      <View style={styles.emptyIcon}>
-        <Ionicons name={props.icon} size={30} color={palette.primary} />
+      <View style={styles.emptyHalo}>
+        <View style={styles.emptyIcon}>
+          <Ionicons name={props.icon} size={30} color={palette.primary} />
+        </View>
       </View>
       <AppText
         variant="headline"
         rtl={props.rtl}
-        style={{ textAlign: 'center', marginTop: space(4) }}
+        style={{ textAlign: 'center', marginTop: space(5) }}
       >
         {props.title}
       </AppText>
@@ -904,7 +986,7 @@ export function EmptyState(props: {
         variant="body"
         color={palette.muted}
         rtl={props.rtl}
-        style={{ textAlign: 'center', marginTop: space(2) }}
+        style={{ textAlign: 'center', marginTop: space(2), maxWidth: 300 }}
       >
         {props.body}
       </AppText>
@@ -913,7 +995,7 @@ export function EmptyState(props: {
           label={props.actionLabel}
           icon="add"
           onPress={props.onAction}
-          style={{ marginTop: space(6), alignSelf: 'stretch' }}
+          style={{ marginTop: space(7), alignSelf: 'stretch' }}
         />
       ) : null}
     </View>
@@ -924,7 +1006,7 @@ export function LoadingScreen(props: { label: string }) {
   return (
     <View style={styles.loading}>
       <View style={styles.loadingMark}>
-        <Ionicons name="medkit" size={30} color={palette.primary} />
+        <Ionicons name="medkit" size={30} color={palette.white} />
       </View>
       <AppText variant="caption" color={palette.muted} style={{ marginTop: space(4) }}>
         {props.label}
@@ -938,15 +1020,24 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     borderRadius: radius.card,
     padding: space(5),
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.line,
     ...shadows.card,
   },
-  cardSoft: { backgroundColor: palette.surfaceSoft, shadowOpacity: 0 },
+  cardSoft: {
+    backgroundColor: palette.surfaceSoft,
+    shadowOpacity: 0,
+    elevation: 0,
+    borderColor: 'transparent',
+  },
   sectionTitle: {
     alignItems: 'center',
     marginTop: space(6),
     marginBottom: space(3),
     gap: space(2),
   },
+  pageHeader: { alignItems: 'center', gap: space(3), marginBottom: space(5) },
+  subHeader: { alignItems: 'center', gap: space(3), marginBottom: space(4) },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -955,21 +1046,22 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
     paddingHorizontal: space(5),
   },
+  buttonPrimary: { ...shadows.card },
   buttonLarge: { minHeight: 56 },
   buttonCompact: { minHeight: 44, paddingHorizontal: space(4) },
   buttonLabel: { textAlign: 'center' },
   iconButton: {
     width: MIN_TOUCH,
     height: MIN_TOUCH,
-    borderRadius: MIN_TOUCH / 2,
+    borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
   },
   roundCheck: {
-    width: 23,
-    height: 23,
-    borderRadius: 20,
-    backgroundColor: palette.warn,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: palette.primary,
     alignItems: 'center',
     justifyContent: 'center',
     ...shadows.card,
@@ -981,7 +1073,7 @@ const styles = StyleSheet.create({
   },
   timePill: {
     minWidth: 72,
-    borderRadius: radius.control,
+    borderRadius: radius.small,
     paddingVertical: space(2),
     paddingHorizontal: space(2),
     flexDirection: 'row',
@@ -998,11 +1090,17 @@ const styles = StyleSheet.create({
   fill: { borderRadius: radius.pill },
   input: {
     borderRadius: radius.control,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
     paddingHorizontal: space(4),
     paddingVertical: space(3),
     fontSize: 16,
     color: palette.ink,
     backgroundColor: palette.surfaceSoft,
+  },
+  inputFocused: {
+    borderColor: palette.primary,
+    backgroundColor: palette.surface,
   },
   segmented: {
     flexDirection: 'row',
@@ -1015,7 +1113,7 @@ const styles = StyleSheet.create({
   segment: {
     flex: 1,
     minHeight: 44,
-    borderRadius: radius.control - 4,
+    borderRadius: radius.small,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1056,7 +1154,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(16,26,22,0.35)',
+    backgroundColor: 'rgba(10,18,34,0.45)',
   },
   sheet: {
     backgroundColor: palette.surface,
@@ -1099,21 +1197,31 @@ const styles = StyleSheet.create({
     marginTop: space(2),
   },
   empty: { paddingVertical: space(12), paddingHorizontal: space(4), alignItems: 'center' },
-  emptyIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+  emptyHalo: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
     backgroundColor: palette.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.bg },
-  loadingMark: {
-    width: 72,
-    height: 72,
-    borderRadius: 24,
-    backgroundColor: palette.primaryTint,
+  emptyIcon: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: palette.surface,
     alignItems: 'center',
     justifyContent: 'center',
+    ...shadows.card,
+  },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.bg },
+  loadingMark: {
+    width: 76,
+    height: 76,
+    borderRadius: 24,
+    backgroundColor: palette.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.floating,
   },
 });

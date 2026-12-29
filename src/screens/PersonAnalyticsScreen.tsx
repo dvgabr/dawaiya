@@ -18,7 +18,7 @@ import {
   SectionTitle,
 } from '../ui/components';
 import { DoctorReportSheet } from '../ui/DoctorReportSheet';
-import { palette, space } from '../ui/theme';
+import { palette, radius, space, tint } from '../ui/theme';
 
 const BUCKET_KEYS: Record<TimeBucket, 'bucketMorning' | 'bucketAfternoon' | 'bucketEvening' | 'bucketNight'> = {
   morning: 'bucketMorning',
@@ -61,8 +61,10 @@ export function PersonAnalyticsScreen(props: { person: Person; onBack: () => voi
         </View>
 
         <View style={styles.profile}>
-          <Avatar name={props.person.name} color={props.person.color} size={64} />
-          <AppText variant="title" rtl={rtl} style={{ marginTop: space(3) }}>
+          <View style={[styles.avatarHalo, { backgroundColor: tint(props.person.color, 0.12) }]}>
+            <Avatar name={props.person.name} color={props.person.color} size={64} />
+          </View>
+          <AppText variant="title" rtl={rtl} style={{ marginTop: space(3), textAlign: 'center' }}>
             {t(lang, 'personAnalytics', { name: props.person.name })}
           </AppText>
         </View>
@@ -94,7 +96,7 @@ export function PersonAnalyticsScreen(props: { person: Person; onBack: () => voi
                 <AppText variant="title" style={{ marginTop: space(1) }}>
                   {`${Math.round(report.last7.adherence * 100)}%`}
                 </AppText>
-                <ProgressBar ratio={report.last7.adherence} color={props.person.color} height={8} />
+                <ProgressBar ratio={report.last7.adherence} color={props.person.color} height={7} />
               </Card>
               <Card style={styles.halfCard}>
                 <AppText variant="caption" color={palette.muted} rtl={rtl}>
@@ -103,30 +105,34 @@ export function PersonAnalyticsScreen(props: { person: Person; onBack: () => voi
                 <AppText variant="title" style={{ marginTop: space(1) }}>
                   {`${Math.round(report.last30.adherence * 100)}%`}
                 </AppText>
-                <ProgressBar ratio={report.last30.adherence} color={props.person.color} height={8} />
+                <ProgressBar ratio={report.last30.adherence} color={props.person.color} height={7} />
               </Card>
             </View>
 
             <View style={[styles.twoUp, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
               <Card style={styles.halfCard}>
                 <View style={[styles.statRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                  <Ionicons name="flame-outline" size={18} color={palette.warn} />
+                  <View style={[styles.statIcon, { backgroundColor: palette.warnTint }]}>
+                    <Ionicons name="flame-outline" size={18} color={palette.warn} />
+                  </View>
                   <AppText variant="caption" color={palette.muted} rtl={rtl}>
                     {t(lang, 'streak')}
                   </AppText>
                 </View>
-                <AppText variant="title" style={{ marginTop: space(1) }}>
+                <AppText variant="title" style={{ marginTop: space(2) }}>
                   {streak === 1 ? t(lang, 'oneDay') : t(lang, 'daysShort', { n: streak })}
                 </AppText>
               </Card>
               <Card style={styles.halfCard}>
                 <View style={[styles.statRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                  <Ionicons name="document-text-outline" size={18} color={palette.primary} />
+                  <View style={styles.statIcon}>
+                    <Ionicons name="document-text-outline" size={18} color={palette.primary} />
+                  </View>
                   <AppText variant="caption" color={palette.muted} rtl={rtl}>
                     {t(lang, 'visitsCountLabel')}
                   </AppText>
                 </View>
-                <AppText variant="title" style={{ marginTop: space(1) }}>
+                <AppText variant="title" style={{ marginTop: space(2) }}>
                   {visits.length}
                 </AppText>
               </Card>
@@ -144,7 +150,7 @@ export function PersonAnalyticsScreen(props: { person: Person; onBack: () => voi
                     key={bucket.bucket}
                     style={[
                       styles.bucketRow,
-                      index > 0 ? { borderTopWidth: 1, borderTopColor: palette.line } : null,
+                      index > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line } : null,
                     ]}
                   >
                     <View style={[styles.bucketTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
@@ -159,7 +165,7 @@ export function PersonAnalyticsScreen(props: { person: Person; onBack: () => voi
                       <ProgressBar
                         ratio={bucket.total === 0 ? 0 : bucket.missed / bucket.total}
                         color={palette.danger}
-                        height={8}
+                        height={7}
                       />
                     </View>
                   </View>
@@ -169,12 +175,12 @@ export function PersonAnalyticsScreen(props: { person: Person; onBack: () => voi
 
             <SectionTitle rtl={rtl}>{t(lang, 'history')}</SectionTitle>
             {report.daily.slice(0, 7).map((day) => (
-              <Card key={day.dateKey} style={{ marginBottom: space(3) }}>
+              <Card key={day.dateKey} style={{ marginBottom: space(3), padding: space(4) }}>
                 <View style={[styles.bucketTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                   <AppText variant="bodyStrong" rtl={rtl} style={{ flex: 1 }}>
                     {formatDateKeyLabel(day.dateKey, lang)}
                   </AppText>
-                  <AppText variant="tiny" color={palette.primary}>
+                  <AppText variant="tiny" color={palette.success}>
                     {`${day.counts.taken} ${t(lang, 'takenShort')}`}
                   </AppText>
                   <AppText variant="tiny" color={palette.danger}>
@@ -201,9 +207,18 @@ const styles = StyleSheet.create({
   content: { padding: space(5), paddingBottom: space(32) },
   topBar: { alignItems: 'center' },
   profile: { alignItems: 'center', marginBottom: space(5) },
+  avatarHalo: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' },
   twoUp: { gap: space(3), marginBottom: space(3) },
-  halfCard: { flex: 1 },
+  halfCard: { flex: 1, padding: space(4) },
   statRow: { alignItems: 'center', gap: space(2) },
+  statIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.small,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: palette.primaryTint,
+  },
   bucketRow: { paddingVertical: space(3) },
-  bucketTop: { alignItems: 'center', gap: space(3) },
+  bucketTop: { alignItems: 'center', gap: space(2.5) },
 });

@@ -15,6 +15,7 @@ import {
   EmptyState,
   ProgressBar,
   SectionTitle,
+  PageHeader,
 } from '../ui/components';
 import { useRtl } from '../ui/direction';
 import { DoctorReportSheet } from '../ui/DoctorReportSheet';
@@ -56,9 +57,7 @@ export function AnalyticsScreen() {
       contentContainerStyle={[styles.content, { paddingBottom: space(32) + insets.bottom }]}
       showsVerticalScrollIndicator={false}
     >
-      <AppText variant="display" rtl={rtl}>
-        {t(lang, 'analytics')}
-      </AppText>
+      <PageHeader title={t(lang, 'analytics')} />
 
       {report.hasHistory ? (
         <Button
@@ -66,7 +65,6 @@ export function AnalyticsScreen() {
           icon="document-text-outline"
           variant="tonal"
           onPress={() => setReporting(true)}
-          style={{ marginTop: space(3) }}
         />
       ) : null}
 
@@ -79,7 +77,7 @@ export function AnalyticsScreen() {
         />
       ) : (
         <>
-          <Card style={{ marginTop: space(5) }}>
+          <Card style={{ marginTop: space(5), padding: space(5) }}>
             <AppText variant="caption" color={palette.muted} rtl={rtl}>
               {t(lang, 'last7')}
             </AppText>
@@ -91,11 +89,11 @@ export function AnalyticsScreen() {
                 {t(lang, 'adherence')}
               </AppText>
             </View>
-            <ProgressBar ratio={report.last7.adherence} color={palette.primary} height={10} />
+            <ProgressBar ratio={report.last7.adherence} color={palette.primary} height={8} />
             <View style={[styles.statRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-              <Stat value={report.last7.counts.taken} label={t(lang, 'takenShort')} color={palette.primary} />
-              <Stat value={report.last7.counts.missed} label={t(lang, 'missedShort')} color={palette.danger} />
-              <Stat value={report.last7.counts.skipped} label={t(lang, 'skippedShort')} color={palette.muted} />
+              <Stat value={report.last7.counts.taken} label={t(lang, 'takenShort')} color={palette.success} bg={palette.successTint} />
+              <Stat value={report.last7.counts.missed} label={t(lang, 'missedShort')} color={palette.danger} bg={palette.dangerTint} />
+              <Stat value={report.last7.counts.skipped} label={t(lang, 'skippedShort')} color={palette.muted} bg={palette.surfaceSoft} />
             </View>
           </Card>
 
@@ -188,7 +186,7 @@ export function AnalyticsScreen() {
                   key={bucket.bucket}
                   style={[
                     styles.bucketRow,
-                    index > 0 ? { borderTopWidth: 1, borderTopColor: palette.line } : null,
+                    index > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line } : null,
                   ]}
                 >
                   <View style={[styles.bucketTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
@@ -203,7 +201,7 @@ export function AnalyticsScreen() {
                     <ProgressBar
                       ratio={bucket.total === 0 ? 0 : bucket.missed / bucket.total}
                       color={palette.danger}
-                      height={8}
+                      height={7}
                     />
                   </View>
                 </View>
@@ -223,13 +221,13 @@ export function AnalyticsScreen() {
   );
 }
 
-function Stat(props: { value: number; label: string; color: string }) {
+function Stat(props: { value: number; label: string; color: string; bg: string }) {
   return (
-    <View style={styles.stat}>
-      <AppText variant="title" color={props.color}>
+    <View style={[styles.stat, { backgroundColor: props.bg }]}>
+      <AppText variant="title" color={props.color} style={{ textAlign: 'center' }}>
         {props.value}
       </AppText>
-      <AppText variant="tiny" color={palette.muted}>
+      <AppText variant="tiny" color={palette.muted} style={{ textAlign: 'center' }}>
         {props.label}
       </AppText>
     </View>
@@ -259,11 +257,11 @@ function PersonRow(props: {
     <View
       style={[
         styles.personRow,
-        !props.first ? { borderTopWidth: 1, borderTopColor: palette.line } : null,
+        !props.first ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line } : null,
       ]}
     >
       <View style={[styles.personTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-        <Avatar name={item.person.name} color={item.person.color} size={36} />
+        <Avatar name={item.person.name} color={item.person.color} size={40} />
         <View style={{ flex: 1 }}>
           <AppText variant="bodyStrong" rtl={rtl}>
             {item.person.name}
@@ -282,7 +280,7 @@ function PersonRow(props: {
         </AppText>
       </View>
       <View style={{ marginTop: space(2.5) }}>
-        <ProgressBar ratio={item.adherence} color={item.person.color} height={8} />
+        <ProgressBar ratio={item.adherence} color={item.person.color} height={7} />
       </View>
     </View>
   );
@@ -291,12 +289,12 @@ function PersonRow(props: {
 function DayRow(props: { day: DayStats; first: boolean; lang: 'ar' | 'en'; rtl: boolean }) {
   const { day, lang, rtl } = props;
   return (
-    <Card style={{ marginBottom: space(3) }}>
+    <Card style={{ marginBottom: space(3), padding: space(4) }}>
       <View style={[styles.dayTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
         <AppText variant="bodyStrong" rtl={rtl} style={{ flex: 1 }}>
           {formatDateKeyLabel(day.dateKey, lang)}
         </AppText>
-        <AppText variant="tiny" color={palette.primary}>
+        <AppText variant="tiny" color={palette.success}>
           {`${day.counts.taken} ${t(lang, 'takenShort')}`}
         </AppText>
         <AppText variant="tiny" color={palette.danger}>
@@ -345,12 +343,18 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
   content: { padding: space(5), paddingBottom: space(32) },
   bigRow: { alignItems: 'flex-end', gap: space(2), marginTop: space(1), marginBottom: space(3) },
-  bigNumber: { fontSize: 44, lineHeight: 52 },
+  bigNumber: { fontSize: 46, lineHeight: 54 },
   bigLabel: { marginBottom: space(3) },
-  statRow: { marginTop: space(5), gap: space(3) },
-  stat: { flex: 1 },
+  statRow: { marginTop: space(4), gap: space(2) },
+  stat: {
+    flex: 1,
+    alignItems: 'center',
+    borderRadius: radius.small,
+    paddingVertical: space(2.5),
+    paddingHorizontal: space(1),
+  },
   twoUp: { gap: space(3), marginTop: space(3) },
-  halfCard: { flex: 1 },
+  halfCard: { flex: 1, padding: space(4) },
   chart: {
     alignItems: 'flex-end',
     justifyContent: 'space-between',
@@ -364,7 +368,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
   },
-  barSegment: { width: 14, borderRadius: radius.pill },
+  barSegment: { width: 12, borderRadius: radius.pill },
   barLabel: { marginTop: space(2) },
   legend: { gap: space(4), marginTop: space(4) },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
@@ -373,7 +377,7 @@ const styles = StyleSheet.create({
   personTop: { alignItems: 'center', gap: space(3) },
   bucketRow: { paddingVertical: space(3) },
   bucketTop: { alignItems: 'center' },
-  dayTop: { alignItems: 'center', gap: space(3) },
+  dayTop: { alignItems: 'center', gap: space(2.5) },
   missedRow: { alignItems: 'center', gap: space(2) },
   missedDot: { width: 8, height: 8, borderRadius: 4 },
 });

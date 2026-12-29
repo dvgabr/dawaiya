@@ -1,17 +1,19 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Person } from '../domain/types';
 import { t } from '../i18n/strings';
 import { newId, nextPersonSortOrder } from '../db/db';
 import { useApp } from '../state/AppState';
-import { AppText, Avatar, Button, Card, Field, IconButton } from '../ui/components';
+import { AppText, Avatar, Button, Card, Field, SubHeader } from '../ui/components';
 import { palette, personColors, radius, space, tint } from '../ui/theme';
 
 export function PersonEditorScreen(props: { person?: Person; onDone: () => void }) {
   const app = useApp();
   const { lang, rtl } = app;
+  const insets = useSafeAreaInsets();
   const editing = props.person;
   const [name, setName] = useState(editing?.name ?? '');
   const [color, setColor] = useState(
@@ -54,25 +56,21 @@ export function PersonEditorScreen(props: { person?: Person; onDone: () => void 
   return (
     <View style={styles.screen}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: space(32) + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.topBar, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          <IconButton
-            name="close"
-            onPress={props.onDone}
-            tone="soft"
-            accessibilityLabel={t(lang, 'cancel')}
-          />
-        </View>
-
-        <AppText variant="title" rtl={rtl} style={{ marginBottom: space(6) }}>
-          {editing ? t(lang, 'editPerson') : t(lang, 'addPerson')}
-        </AppText>
+        <SubHeader
+          title={editing ? t(lang, 'editPerson') : t(lang, 'addPerson')}
+          onBack={props.onDone}
+          backIcon="close"
+          style={{ marginBottom: space(6) }}
+        />
 
         <View style={styles.preview}>
-          <Avatar name={name || '•'} color={color} size={84} />
+          <View style={[styles.avatarHalo, { backgroundColor: tint(color, 0.12) }]}>
+            <Avatar name={name || '•'} color={color} size={84} />
+          </View>
         </View>
 
         <Card style={{ marginTop: space(6) }}>
@@ -106,12 +104,12 @@ export function PersonEditorScreen(props: { person?: Person; onDone: () => void 
                   style={[
                     styles.swatch,
                     {
-                      backgroundColor: tint(option, 0.22),
-                      borderColor: active ? option : 'transparent',
+                      backgroundColor: active ? option : tint(option, 0.18),
+                      borderColor: active ? tint(option, 0.3) : 'transparent',
                     },
                   ]}
                 >
-                  {active ? <Ionicons name="checkmark" size={20} color={option} /> : null}
+                  {active ? <Ionicons name="checkmark" size={22} color={palette.white} /> : null}
                 </Pressable>
               );
             })}
@@ -139,7 +137,7 @@ export function PersonEditorScreen(props: { person?: Person; onDone: () => void 
         ) : null}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: space(4) + insets.bottom }]}>
         <Button label={t(lang, 'save')} icon="checkmark" onPress={() => void save()} />
       </View>
     </View>
@@ -149,13 +147,19 @@ export function PersonEditorScreen(props: { person?: Person; onDone: () => void 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
   content: { padding: space(5), paddingBottom: space(32) },
-  topBar: { alignItems: 'center', marginBottom: space(2) },
   preview: { alignItems: 'center' },
+  avatarHalo: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   colors: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2.5) },
   swatch: {
     width: 52,
     height: 52,
-    borderRadius: radius.control,
+    borderRadius: radius.small,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
@@ -165,8 +169,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    padding: space(5),
-    paddingBottom: space(8),
+    paddingHorizontal: space(5),
+    paddingTop: space(4),
     backgroundColor: palette.bg,
   },
 });

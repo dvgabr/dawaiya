@@ -18,6 +18,7 @@ import {
   Field,
   IconButton,
   Segmented,
+  SubHeader,
   TimePickerSheet,
 } from '../ui/components';
 import { VisitStatusChip } from '../ui/VisitsSection';
@@ -117,13 +118,12 @@ export function VisitEditorScreen(props: {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.topBar, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          <IconButton name="close" onPress={props.onDone} tone="soft" accessibilityLabel={t(lang, 'cancel')} />
-        </View>
-
-        <AppText variant="title" rtl={rtl} style={{ marginBottom: space(5) }}>
-          {editing ? t(lang, 'editVisit') : t(lang, 'addVisit')}
-        </AppText>
+        <SubHeader
+          title={editing ? t(lang, 'editVisit') : t(lang, 'addVisit')}
+          onBack={props.onDone}
+          backIcon="close"
+          style={{ marginBottom: space(5) }}
+        />
 
         <Card style={{ marginBottom: space(3) }}>
           <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
@@ -307,7 +307,6 @@ export function VisitEditorScreen(props: {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
   content: { padding: space(5), paddingBottom: space(36) },
-  topBar: { alignItems: 'center', marginBottom: space(2) },
   dateRow: { alignItems: 'center', gap: space(2) },
   dateButton: {
     minHeight: 56,
@@ -344,7 +343,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    padding: space(5),
+    paddingHorizontal: space(5),
+    paddingTop: space(4),
     backgroundColor: palette.bg,
   },
 });

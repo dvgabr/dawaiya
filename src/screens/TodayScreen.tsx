@@ -26,7 +26,7 @@ import {
   TimePill,
 } from '../ui/components';
 import { DoseActionsSheet } from '../ui/DoseActionsSheet';
-import { palette, radius, shadows, space } from '../ui/theme';
+import { palette, radius, shadows, space, tint } from '../ui/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PersonPickerSheet } from '../ui/PersonPickerSheet';
 
@@ -84,61 +84,89 @@ export function TodayScreen(props: {
               if (app.people.length === 0) props.onAddPerson();
               else setPicking(true);
             }}
-            style={({ pressed }) => [styles.addButton, { opacity: pressed ? 0.9 : 1 }]}
+            style={({ pressed }) => [styles.addButton, { opacity: pressed ? 0.85 : 1 }]}
           >
-            <Ionicons name="add" size={26} color={palette.white} />
+            <Ionicons name="add" size={28} color={palette.white} />
           </Pressable>
         </View>
 
         {app.permission && !app.permission.granted ? (
-          <Card soft style={styles.banner}>
-            <View style={[styles.bannerRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-              <Ionicons name="notifications-off-outline" size={20} color={palette.warn} />
-              <AppText variant="caption" color={palette.warn} rtl={rtl} style={{ flex: 1 }}>
-                {t(lang, 'notificationsDenied')}
-              </AppText>
-            </View>
-          </Card>
+          <View style={[styles.banner, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <Ionicons name="notifications-off-outline" size={20} color={palette.warn} />
+            <AppText variant="caption" color={palette.warn} rtl={rtl} style={{ flex: 1 }}>
+              {t(lang, 'notificationsDenied')}
+            </AppText>
+          </View>
         ) : null}
 
         {total > 0 ? (
-          <Card style={styles.hero}>
+          <View style={styles.hero}>
+            <View style={styles.heroOrbBig} pointerEvents="none" />
+            <View style={styles.heroOrbSmall} pointerEvents="none" />
             <View style={[styles.heroTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-              <AppText variant="display" rtl={rtl} style={styles.heroNumber}>
-                {remaining}
-              </AppText>
-              <AppText variant="caption" color={palette.muted} rtl={rtl} style={styles.heroTotal}>
-                {t(lang, 'dosesTotal', { n: total })}
-              </AppText>
+              <View style={{ flex: 1 }}>
+                <AppText variant="caption" color={tint(palette.white, 0.8)} rtl={rtl}>
+                  {t(lang, 'remainingToday')}
+                </AppText>
+                <View style={[styles.heroCountRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  <AppText variant="display" color={palette.white} rtl={rtl} style={styles.heroNumber}>
+                    {remaining}
+                  </AppText>
+                  <AppText
+                    variant="caption"
+                    color={tint(palette.white, 0.72)}
+                    rtl={rtl}
+                    style={styles.heroTotal}
+                  >
+                    {t(lang, 'dosesTotal', { n: total })}
+                  </AppText>
+                </View>
+              </View>
+              <View style={styles.heroBadge}>
+                <Ionicons
+                  name={remaining === 0 ? 'checkmark-done' : 'medkit'}
+                  size={22}
+                  color={palette.white}
+                />
+              </View>
             </View>
-            <AppText variant="caption" color={palette.muted} rtl={rtl}>
-              {t(lang, 'remainingToday')}
-            </AppText>
-            <View style={{ marginTop: space(4) }}>
-              <ProgressBar ratio={total === 0 ? 0 : done / total} color={palette.primary} height={10} />
+            <View style={{ marginTop: space(3) }}>
+              <ProgressBar
+                ratio={total === 0 ? 0 : done / total}
+                color={palette.white}
+                trackColor={tint(palette.white, 0.24)}
+                height={8}
+              />
             </View>
             <View style={[styles.heroNext, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-              <Ionicons
-                name={next ? 'alarm-outline' : 'checkmark-done-outline'}
-                size={18}
-                color={next ? palette.primary : palette.muted}
-              />
+              <View style={styles.heroNextIcon}>
+                <Ionicons
+                  name={next ? 'alarm-outline' : 'checkmark-done-outline'}
+                  size={18}
+                  color={palette.white}
+                />
+              </View>
               {next && nextParts ? (
                 <View style={{ flex: 1 }}>
-                  <AppText variant="caption" color={palette.muted} rtl={rtl}>
+                  <AppText variant="tiny" color={tint(palette.white, 0.75)} rtl={rtl}>
                     {`${t(lang, 'nextDose')} · ${nextParts.clock} ${nextParts.period}`}
                   </AppText>
-                  <AppText variant="bodyStrong" rtl={rtl} numberOfLines={2}>
+                  <AppText
+                    variant="bodyStrong"
+                    color={palette.white}
+                    rtl={rtl}
+                    numberOfLines={2}
+                  >
                     {next.occurrence.medName}
                   </AppText>
                 </View>
               ) : (
-                <AppText variant="caption" color={palette.inkSoft} rtl={rtl} style={{ flex: 1 }}>
+                <AppText variant="caption" color={palette.white} rtl={rtl} style={{ flex: 1 }}>
                   {t(lang, 'nothingLeft')}
                 </AppText>
               )}
             </View>
-          </Card>
+          </View>
         ) : null}
 
         {appointment ? (
@@ -147,13 +175,13 @@ export function TodayScreen(props: {
             accessibilityRole="button"
             style={{ marginTop: space(3) }}
           >
-            <Card>
+            <Card style={styles.appointmentCard}>
               <View style={[styles.appointmentRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                 <View style={styles.appointmentIcon}>
                   <Ionicons name="calendar" size={20} color={palette.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <AppText variant="caption" color={palette.muted} rtl={rtl}>
+                  <AppText variant="tiny" color={palette.muted} rtl={rtl}>
                     {t(lang, 'nextAppointmentLabel')}
                   </AppText>
                   <AppText variant="bodyStrong" rtl={rtl} numberOfLines={2}>
@@ -170,7 +198,7 @@ export function TodayScreen(props: {
                     />
                   ) : null}
                   <AppText
-                    variant="caption"
+                    variant="tiny"
                     color={palette.muted}
                     rtl={rtl}
                     style={{ marginTop: space(0.5) }}
@@ -213,7 +241,12 @@ export function TodayScreen(props: {
           ))
         )}
 
-        <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ marginTop: space(6) }}>
+        <AppText
+          variant="tiny"
+          color={palette.muted}
+          rtl={rtl}
+          style={{ marginTop: space(6), textAlign: 'center' }}
+        >
           {t(lang, 'actionHint')}
         </AppText>
       </ScrollView>
@@ -242,27 +275,32 @@ function PersonSection(props: {
       <Pressable
         onPress={props.onOpenPerson}
         accessibilityRole="button"
-        style={[styles.personHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+        style={[
+          styles.personHeader,
+          { flexDirection: rtl ? 'row-reverse' : 'row' },
+        ]}
       >
-        <Avatar name={day.person.name} color={day.person.color} size={36} />
+        <Avatar name={day.person.name} color={day.person.color} size={42} />
         <View style={{ flex: 1 }}>
           <AppText variant="headline" rtl={rtl}>
             {day.person.name}
           </AppText>
+          <AppText variant="caption" color={palette.muted} rtl={rtl}>
+            {progressLabel(lang, day.counts.remaining, day.counts.total)}
+          </AppText>
         </View>
-        <AppText variant="caption" color={palette.muted} rtl={rtl}>
-          {progressLabel(lang, day.counts.remaining, day.counts.total)}
-        </AppText>
-        <Ionicons
-          name={rtl ? 'chevron-back' : 'chevron-forward'}
-          size={18}
-          color={palette.muted}
-        />
+        <View style={styles.personChevron}>
+          <Ionicons
+            name={rtl ? 'chevron-back' : 'chevron-forward'}
+            size={18}
+            color={palette.muted}
+          />
+        </View>
       </Pressable>
 
       <Card style={styles.doseCard}>
         {day.doses.length === 0 ? (
-          <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ padding: space(2) }}>
+          <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ padding: space(3) }}>
             {t(lang, 'personEmptyDay')}
           </AppText>
         ) : (
@@ -287,7 +325,6 @@ function PersonSection(props: {
     </View>
   );
 }
-
 
 function DoseRow(props: {
   dose: DoseItem;
@@ -352,7 +389,6 @@ function DoseRow(props: {
             color={palette.muted}
             rtl={rtl}
             numberOfLines={1}
-            // style={{ marginTop: 2 }}
           >
             {dose.occurrence.dose}
           </AppText>
@@ -396,18 +432,16 @@ function DoseRow(props: {
         </View>
       ) : upcoming ? (
         <View style={styles.doseAction}>
-          <Ionicons
-            name="time-outline"
-            size={23}
-            color={palette.muted}
-          />
+          <View style={styles.actionMuted}>
+            <Ionicons name="time-outline" size={20} color={palette.muted} />
+          </View>
         </View>
       ) : dose.status === 'taken' ? (
         <View style={styles.doseAction}>
           <Ionicons
             name="checkmark-circle"
-            size={27}
-            color={palette.primary}
+            size={28}
+            color={palette.success}
           />
         </View>
       ) : (
@@ -423,16 +457,16 @@ function DoseRow(props: {
   );
 }
 
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
   content: { padding: space(5), paddingBottom: space(32) },
   headerRow: { alignItems: 'center', gap: space(3) },
+  appointmentCard: { padding: space(4) },
   appointmentRow: { alignItems: 'center', gap: space(3) },
   appointmentIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: radius.small,
     backgroundColor: palette.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
@@ -444,71 +478,121 @@ const styles = StyleSheet.create({
     backgroundColor: palette.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadows.card,
+    ...shadows.floating,
   },
-  banner: { marginTop: space(4), padding: space(3) },
-  bannerRow: { alignItems: 'center', gap: space(2) },
-  hero: { marginTop: space(5), padding: space(6) },
-  heroTop: { alignItems: 'flex-end', gap: space(2) },
-  heroNumber: { fontSize: 52, lineHeight: 60 },
-  heroTotal: { marginBottom: space(2.5) },
-  heroNext: {
+  banner: {
     alignItems: 'center',
     gap: space(2),
     marginTop: space(4),
+    padding: space(3),
+    borderRadius: radius.control,
+    backgroundColor: palette.warnTint,
+  },
+  hero: {
+    marginTop: space(5),
+    padding: space(5.5),
+    borderRadius: radius.card,
+    backgroundColor: palette.primary,
+    overflow: 'hidden',
+    ...shadows.floating,
+  },
+  heroOrbBig: {
+    position: 'absolute',
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    backgroundColor: tint(palette.white, 0.08),
+    top: -80,
+    end: -50,
+  },
+  heroOrbSmall: {
+    position: 'absolute',
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    backgroundColor: tint(palette.white, 0.07),
+    bottom: -50,
+    start: -30,
+  },
+  heroTop: { alignItems: 'flex-start', gap: space(2) },
+  heroCountRow: { alignItems: 'flex-end', gap: space(2), marginTop: space(1) },
+  heroNumber: { fontSize: 54, lineHeight: 62 },
+  heroTotal: { marginBottom: space(3) },
+  heroBadge: {
+    width: 46,
+    height: 46,
+    borderRadius: radius.small,
+    backgroundColor: tint(palette.white, 0.16),
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroNext: {
+    alignItems: 'center',
+    gap: space(2.5),
+    marginTop: space(4),
     paddingTop: space(4),
-    borderTopWidth: 1,
-    borderTopColor: palette.line,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: tint(palette.white, 0.22),
+  },
+  heroNextIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: tint(palette.white, 0.16),
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   personHeader: { alignItems: 'center', gap: space(2.5), marginBottom: space(3) },
-
-doseRow: {
-  alignItems: 'center',
-  gap: space(3),
-  paddingVertical: space(3),
-  paddingHorizontal: space(2),
-  minHeight: 76,
-},
-
-doseDivider: {
-  borderTopWidth: StyleSheet.hairlineWidth,
-  borderTopColor: palette.line,
-},
-
-doseSide: {
-  width: 76,
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: space(1.5),
-},
-
-doseBody: {
-  flex: 1,
-  justifyContent: 'center',
-  gap: space(1),
-},
-
-doseAction: {
-  width: 32,
-  height: 32,
-  alignItems: 'center',
-  justifyContent: 'center',
-},
-
-  doseCard: { padding: space(2) },
-  // doseRow: {
-  //   alignItems: 'center',
-  //   gap: space(2.5),
-  //   paddingVertical: space(3),
-  //   paddingHorizontal: space(2),
-  // },
-  // doseSide: { width: 76, alignItems: 'center', gap: space(1) },
-  // doseBody: { flex: 1, gap: space(0.5) },
-  checkPlaceholder: { width: 44, height: 44 },
+  personChevron: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: palette.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.line,
+  },
+  doseCard: { padding: space(1.5) },
+  doseRow: {
+    alignItems: 'center',
+    gap: space(3),
+    paddingVertical: space(3),
+    paddingHorizontal: space(2.5),
+    minHeight: 84,
+  },
+  doseDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: palette.line,
+  },
+  doseSide: {
+    width: 80,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space(1.5),
+  },
+  doseBody: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: space(0.5),
+  },
+  doseAction: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionMuted: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: palette.surfaceSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   stockChip: {
     borderRadius: radius.pill,
     paddingHorizontal: space(2),
     paddingVertical: space(0.5),
   },
-  doneMark: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

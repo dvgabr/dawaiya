@@ -1,15 +1,35 @@
 import React, { useState } from 'react';
 import { Alert, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { dateKeyOf } from '../domain/time';
 import { formatMonthYear, formatTimeFromDate, t } from '../i18n/strings';
 import { permissionLabelKey } from '../notifications/setup';
 import { sendTestNotification } from '../notifications/scheduler';
 import { useApp } from '../state/AppState';
-import { AppText, Button, Card, Segmented, Stepper } from '../ui/components';
-import { palette, space } from '../ui/theme';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppText, Button, Card, PageHeader, Segmented, Stepper, type IconName } from '../ui/components';
+import { palette, radius, space } from '../ui/theme';
+
+function SettingBlock(props: { icon: IconName; label: string; hint?: string; children: React.ReactNode }) {
+  const { rtl } = useApp();
+  return (
+    <View style={{ marginBottom: space(5) }}>
+      <View style={[styles.labelRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+        <Ionicons name={props.icon} size={16} color={palette.primary} />
+        <AppText variant="caption" color={palette.inkSoft} rtl={rtl}>
+          {props.label}
+        </AppText>
+      </View>
+      {props.children}
+      {props.hint ? (
+        <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ marginTop: space(2) }}>
+          {props.hint}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
 
 export function SettingsScreen() {
   const app = useApp();
@@ -17,6 +37,7 @@ export function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const permissionText = t(lang, permissionLabelKey(app.permission));
+  const minuteSuffix = lang === 'ar' ? 'دقيقة' : 'min';
 
   return (
     <View style={styles.screen}>
@@ -24,19 +45,15 @@ export function SettingsScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: space(32) + insets.bottom }]}
         showsVerticalScrollIndicator={false}
       >
-        <AppText variant="display" rtl={rtl} style={{ marginBottom: space(5) }}>
-          {t(lang, 'settings')}
-        </AppText>
+        <PageHeader title={t(lang, 'settings')} />
 
         <Card style={{ marginBottom: space(3) }}>
-          <AppText
-            variant="caption"
-            color={palette.muted}
-            rtl={rtl}
-            style={{ marginBottom: space(3) }}
-          >
-            {t(lang, 'settingsLanguage')}
-          </AppText>
+          <View style={[styles.labelRow, { flexDirection: rtl ? 'row-reverse' : 'row', marginBottom: space(3) }]}>
+            <Ionicons name="language-outline" size={16} color={palette.primary} />
+            <AppText variant="caption" color={palette.inkSoft} rtl={rtl}>
+              {t(lang, 'settingsLanguage')}
+            </AppText>
+          </View>
           <Segmented
             options={[
               { value: 'ar', label: t(lang, 'arabic') },
@@ -49,69 +66,64 @@ export function SettingsScreen() {
         </Card>
 
         <Card style={{ marginBottom: space(3) }}>
-          <AppText
-            variant="caption"
-            color={palette.muted}
-            rtl={rtl}
-            style={{ marginBottom: space(2) }}
-          >
-            {t(lang, 'settingsSnooze')}
-          </AppText>
-          <Stepper
-            value={settings.snoozeMinutes}
-            onChange={(value) => void app.updateSettings({ snoozeMinutes: value })}
-            min={5}
-            max={60}
-            step={5}
-            suffix={lang === 'ar' ? 'دقيقة' : 'min'}
-            rtl={rtl}
-          />
+          <SettingBlock icon="moon-outline" label={t(lang, 'settingsSnooze')}>
+            <Stepper
+              value={settings.snoozeMinutes}
+              onChange={(value) => void app.updateSettings({ snoozeMinutes: value })}
+              min={5}
+              max={60}
+              step={5}
+              suffix={minuteSuffix}
+              rtl={rtl}
+            />
+          </SettingBlock>
 
-          <AppText
-            variant="caption"
-            color={palette.muted}
-            rtl={rtl}
-            style={{ marginTop: space(5), marginBottom: space(2) }}
+          <SettingBlock
+            icon="time-outline"
+            label={t(lang, 'settingsGrace')}
+            hint={t(lang, 'graceHint')}
           >
-            {t(lang, 'settingsGrace')}
-          </AppText>
-          <Stepper
-            value={settings.graceMinutes}
-            onChange={(value) => void app.updateSettings({ graceMinutes: value })}
-            min={0}
-            max={240}
-            step={15}
-            suffix={lang === 'ar' ? 'دقيقة' : 'min'}
-            rtl={rtl}
-          />
-          <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ marginTop: space(2) }}>
-            {t(lang, 'graceHint')}
-          </AppText>
+            <Stepper
+              value={settings.graceMinutes}
+              onChange={(value) => void app.updateSettings({ graceMinutes: value })}
+              min={0}
+              max={240}
+              step={15}
+              suffix={minuteSuffix}
+              rtl={rtl}
+            />
+          </SettingBlock>
 
-          <AppText
-            variant="caption"
-            color={palette.muted}
-            rtl={rtl}
-            style={{ marginTop: space(5), marginBottom: space(2) }}
-          >
-            {t(lang, 'settingsWindow')}
-          </AppText>
-          <Stepper
-            value={settings.windowDays}
-            onChange={(value) => void app.updateSettings({ windowDays: value })}
-            min={1}
-            max={14}
-            suffix={lang === 'ar' ? 'يوم' : 'days'}
-            rtl={rtl}
-          />
-          <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ marginTop: space(2) }}>
-            {t(lang, 'windowHint')}
-          </AppText>
+          <View style={{ marginBottom: -space(5) }}>
+            <SettingBlock
+              icon="calendar-outline"
+              label={t(lang, 'settingsWindow')}
+              hint={t(lang, 'windowHint')}
+            >
+              <Stepper
+                value={settings.windowDays}
+                onChange={(value) => void app.updateSettings({ windowDays: value })}
+                min={1}
+                max={14}
+                suffix={lang === 'ar' ? 'يوم' : 'days'}
+                rtl={rtl}
+              />
+            </SettingBlock>
+          </View>
         </Card>
 
         <Card style={{ marginBottom: space(3) }}>
           <View style={[styles.row, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <View style={styles.badgeIcon}>
+            <View
+              style={[
+                styles.badgeIcon,
+                {
+                  backgroundColor: app.permission?.granted
+                    ? palette.primaryTint
+                    : palette.warnTint,
+                },
+              ]}
+            >
               <Ionicons
                 name={app.permission?.granted ? 'notifications' : 'notifications-off'}
                 size={22}
@@ -201,7 +213,7 @@ export function SettingsScreen() {
               <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ marginTop: space(1) }}>
                 {t(lang, 'aboutBody')}
               </AppText>
-              <AppText variant="tiny" color={palette.muted} rtl={rtl}>
+              <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ marginTop: space(1) }}>
                 {`${t(lang, 'version', { v: '1.0.0' })} · ${Platform.OS}`}
               </AppText>
             </View>
@@ -216,10 +228,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
   content: { padding: space(5), paddingBottom: space(32) },
   row: { alignItems: 'center', gap: space(3) },
+  labelRow: { alignItems: 'center', gap: space(2), marginBottom: space(2) },
   badgeIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: radius.small,
     backgroundColor: palette.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',

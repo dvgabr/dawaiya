@@ -110,8 +110,12 @@ function VisitCard(props: { visit: Visit; onEdit: () => void; onViewPhoto: (uri:
   const isFuture = visit.dateKey >= app.dayKey;
 
   return (
-    <Pressable onPress={props.onEdit} accessibilityRole="button" style={{ marginBottom: space(3) }}>
-      <Card>
+    <Pressable
+      onPress={props.onEdit}
+      accessibilityRole="button"
+      style={({ pressed }) => [{ marginBottom: space(3) }, pressed && { opacity: 0.8 }]}
+    >
+      <Card style={{ padding: space(4) }}>
         <View style={[styles.row, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
           <View style={[styles.iconWrap, { backgroundColor: tint(visit.status === 'cancelled' ? palette.danger : palette.primary, 0.12) }]}>
             <Ionicons
@@ -179,9 +183,9 @@ function VisitCard(props: { visit: Visit; onEdit: () => void; onViewPhoto: (uri:
 const styles = StyleSheet.create({
   chip: { borderRadius: radius.pill, paddingHorizontal: space(2.5), paddingVertical: space(1) },
   row: { alignItems: 'center', gap: space(3) },
-  iconWrap: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  iconWrap: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   thumbs: { gap: space(2), marginTop: space(3) },
-  thumb: { width: 56, height: 56, borderRadius: radius.control, backgroundColor: palette.surfaceSoft },
+  thumb: { width: 56, height: 56, borderRadius: radius.small, backgroundColor: palette.surfaceSoft },
   viewerBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(8,14,12,0.94)',

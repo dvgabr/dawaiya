@@ -25,10 +25,11 @@ import {
   EmptyState,
   IconButton,
   PhoneLine,
+  SectionTitle,
   TimePill,
 } from '../ui/components';
 import { VisitStatusChip, VisitsSection } from '../ui/VisitsSection';
-import { palette, radius, space } from '../ui/theme';
+import { palette, radius, shadows, space, tint } from '../ui/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function PersonScreen(props: {
@@ -79,7 +80,9 @@ export function PersonScreen(props: {
         </View>
 
         <View style={styles.profile}>
-          <Avatar name={props.person.name} color={props.person.color} size={76} />
+          <View style={[styles.avatarHalo, { backgroundColor: tint(props.person.color, 0.12) }]}>
+            <Avatar name={props.person.name} color={props.person.color} size={80} />
+          </View>
           <AppText variant="title" rtl={rtl} style={{ marginTop: space(3) }}>
             {props.person.name}
           </AppText>
@@ -89,11 +92,13 @@ export function PersonScreen(props: {
         </View>
 
         {appointment ? (
-          <Card style={{ marginBottom: space(3) }}>
+          <Card style={{ marginBottom: space(3), padding: space(4) }}>
             <View style={[styles.appointmentRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-              <Ionicons name="calendar" size={20} color={palette.primary} />
+              <View style={styles.appointmentIcon}>
+                <Ionicons name="calendar" size={20} color={palette.primary} />
+              </View>
               <View style={{ flex: 1 }}>
-                <AppText variant="caption" color={palette.muted} rtl={rtl}>
+                <AppText variant="tiny" color={palette.muted} rtl={rtl}>
                   {t(lang, 'nextAppointmentLabel')}
                 </AppText>
                 <AppText variant="bodyStrong" rtl={rtl} numberOfLines={2}>
@@ -138,75 +143,81 @@ export function PersonScreen(props: {
             rtl={rtl}
           />
         ) : (
-          meds.map((med) => {
-            const times = normalizeTimes(med.times);
-            const end = medEndDateKey(med);
-            return (
-              <Pressable
-                key={med.id}
-                onPress={() => props.onEditMed(med.id)}
-                accessibilityRole="button"
-                style={{ marginBottom: space(3) }}
-              >
-                <Card>
-                  <View style={[styles.medTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                    <View style={{ flex: 1 }}>
-                      <AppText variant="headline" rtl={rtl}>
-                        {med.name}
-                      </AppText>
-                      <AppText variant="caption" color={palette.muted} rtl={rtl}>
-                        {[med.dose, formLabel(lang, med.form)]
+          <>
+            <SectionTitle rtl={rtl}>{t(lang, 'medications')}</SectionTitle>
+            {meds.map((med) => {
+              const times = normalizeTimes(med.times);
+              const end = medEndDateKey(med);
+              return (
+                <Pressable
+                  key={med.id}
+                  onPress={() => props.onEditMed(med.id)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    { marginBottom: space(3) },
+                    pressed && { opacity: 0.8 },
+                  ]}
+                >
+                  <Card style={styles.medCard}>
+                    <View style={[styles.medTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                      <View style={{ flex: 1 }}>
+                        <AppText variant="headline" rtl={rtl}>
+                          {med.name}
+                        </AppText>
+                        <AppText variant="caption" color={palette.muted} rtl={rtl}>
+                          {[med.dose, formLabel(lang, med.form)]
+                            .filter(Boolean)
+                            .filter((part, index, all) => all.indexOf(part) === index)
+                            .join(' · ')}
+                        </AppText>
+                      </View>
+                      {med.dosesLeft !== null && isLowStockAt(med) ? (
+                        <View
+                          style={[
+                            styles.badge,
+                            {
+                              backgroundColor:
+                                med.dosesLeft === 0 ? palette.dangerTint : palette.warnTint,
+                            },
+                          ]}
+                        >
+                          <AppText
+                            variant="tiny"
+                            color={med.dosesLeft === 0 ? palette.danger : palette.warn}
+                          >
+                            {med.dosesLeft === 0
+                              ? t(lang, 'stockEmptyBadge')
+                              : dosesStockLabel(lang, med.dosesLeft)}
+                          </AppText>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    <View style={[styles.times, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                      {times.map((time) => (
+                        <TimePill key={time} timeKey={time} lang={lang} color={props.person.color} />
+                      ))}
+                    </View>
+
+                    <View style={[styles.meta, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                      <Ionicons name="calendar-outline" size={16} color={palette.muted} />
+                      <AppText variant="tiny" color={palette.muted} rtl={rtl}>
+                        {[
+                          end ? daysCountLabel(lang, med.durationDays ?? 0) : t(lang, 'ongoing'),
+                          foodTimingLabel(lang, med.foodTiming),
+                          med.dosesLeft !== null && !isLowStockAt(med)
+                            ? dosesStockLabel(lang, med.dosesLeft)
+                            : null,
+                        ]
                           .filter(Boolean)
-                          .filter((part, index, all) => all.indexOf(part) === index)
                           .join(' · ')}
                       </AppText>
                     </View>
-                    {med.dosesLeft !== null && isLowStockAt(med) ? (
-                      <View
-                        style={[
-                          styles.badge,
-                          {
-                            backgroundColor:
-                              med.dosesLeft === 0 ? palette.dangerTint : palette.warnTint,
-                          },
-                        ]}
-                      >
-                        <AppText
-                          variant="tiny"
-                          color={med.dosesLeft === 0 ? palette.danger : palette.warn}
-                        >
-                          {med.dosesLeft === 0
-                            ? t(lang, 'stockEmptyBadge')
-                            : dosesStockLabel(lang, med.dosesLeft)}
-                        </AppText>
-                      </View>
-                    ) : null}
-                  </View>
-
-                  <View style={[styles.times, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                    {times.map((time) => (
-                      <TimePill key={time} timeKey={time} lang={lang} color={props.person.color} />
-                    ))}
-                  </View>
-
-                  <View style={[styles.meta, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                    <Ionicons name="calendar-outline" size={16} color={palette.muted} />
-                    <AppText variant="tiny" color={palette.muted} rtl={rtl}>
-                      {[
-                        end ? daysCountLabel(lang, med.durationDays ?? 0) : t(lang, 'ongoing'),
-                        foodTimingLabel(lang, med.foodTiming),
-                        med.dosesLeft !== null && !isLowStock(med)
-                          ? dosesStockLabel(lang, med.dosesLeft)
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </AppText>
-                  </View>
-                </Card>
-              </Pressable>
-            );
-          })
+                  </Card>
+                </Pressable>
+              );
+            })}
+          </>
         )}
 
         <VisitsSection
@@ -226,25 +237,42 @@ export function PersonScreen(props: {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
   content: { padding: space(5), paddingBottom: space(32) },
-  topBar: { alignItems: 'center' },
+  topBar: { alignItems: 'center', gap: space(2) },
   profile: { alignItems: 'center', marginTop: space(2), marginBottom: space(6) },
+  avatarHalo: {
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  appointmentIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.small,
+    backgroundColor: palette.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  medCard: { padding: space(4) },
   medTop: { alignItems: 'flex-start', gap: space(2) },
   badge: {
-    backgroundColor: palette.warnTint,
     borderRadius: radius.pill,
     paddingHorizontal: space(3),
     paddingVertical: space(1),
   },
-  times: { flexWrap: 'wrap', gap: space(2), marginTop: space(4) },
-  meta: { alignItems: 'center', gap: space(1.5), marginTop: space(4) },
+  times: { flexWrap: 'wrap', gap: space(2), marginTop: space(3.5) },
+  meta: { alignItems: 'center', gap: space(1.5), marginTop: space(3.5) },
   appointmentRow: { alignItems: 'center', gap: space(3) },
   footer: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    padding: space(5),
-    paddingBottom: space(8),
+    paddingHorizontal: space(5),
+    paddingTop: space(4),
     backgroundColor: palette.bg,
+    ...shadows.card,
+    shadowOffset: { width: 0, height: -4 },
   },
 });
