@@ -50,6 +50,8 @@ export interface Medication {
   durationDays: number | null;
   /** null means "not tracked". */
   dosesLeft: number | null;
+  /** Warn when the stock reaches this many doses. null/undefined means the default. */
+  refillAt?: number | null;
   /** When to take it relative to food. null/undefined means "not set". */
   foodTiming?: FoodTiming | null;
   notes: string;

@@ -4,6 +4,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { FoodTiming, MedForm, Medication } from '../domain/types';
 import { FOOD_TIMINGS, MED_FORMS } from '../domain/types';
 import { normalizeTimes } from '../domain/schedule';
+import { DEFAULT_REFILL_AT } from '../domain/stock';
 import { addDaysToKey, dateKeyOf } from '../domain/time';
 import {
   foodTimingKeys,
@@ -47,10 +48,16 @@ export function MedicationScreen(props: {
   const [durationDays, setDurationDays] = useState(editing?.durationDays ?? 7);
   const [trackStock, setTrackStock] = useState(editing ? editing.dosesLeft !== null : false);
   const [dosesLeft, setDosesLeft] = useState(editing?.dosesLeft ?? 30);
+  const [refillAt, setRefillAt] = useState(editing?.refillAt ?? DEFAULT_REFILL_AT);
   const [notes, setNotes] = useState(editing?.notes ?? '');
   const [foodTiming, setFoodTiming] = useState<FoodTiming | null>(editing?.foodTiming ?? null);
   const [pickerFor, setPickerFor] = useState<number | 'new' | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // The warn level can never sit above the quantity itself: there would be
+  // nothing left to warn about.
+  const refillMax = Math.max(1, dosesLeft);
+  const refillValue = Math.min(Math.max(1, refillAt), refillMax);
 
   const save = async () => {
     if (!name.trim()) {
@@ -71,6 +78,7 @@ export function MedicationScreen(props: {
       startDate,
       durationDays: ongoing ? null : Math.max(1, durationDays),
       dosesLeft: trackStock ? Math.max(0, dosesLeft) : null,
+      refillAt: trackStock ? refillValue : null,
       foodTiming,
       notes: notes.trim(),
       createdAt: editing?.createdAt ?? new Date().toISOString(),
@@ -281,6 +289,17 @@ export function MedicationScreen(props: {
           <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ marginTop: space(3) }}>
             {t(lang, 'dosesLeftHint')}
           </AppText>
+          {trackStock ? (
+            <View style={{ marginTop: space(4), paddingTop: space(4), borderTopWidth: 1, borderTopColor: palette.line }}>
+              <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
+                {t(lang, 'refillAt')}
+              </AppText>
+              <Stepper value={refillValue} onChange={setRefillAt} min={1} max={refillMax} rtl={rtl} />
+              <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ marginTop: space(3) }}>
+                {t(lang, 'refillAtHint')}
+              </AppText>
+            </View>
+          ) : null}
         </Card>
 
         <Card>

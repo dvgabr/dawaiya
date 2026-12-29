@@ -14,7 +14,7 @@ import type {
 import { DEFAULT_GRACE_MINUTES, DEFAULT_SNOOZE_MINUTES, DEFAULT_WINDOW_DAYS } from '../domain/schedule';
 
 const DB_NAME = 'dawaiya.db';
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 let database: SQLite.SQLiteDatabase | null = null;
 
@@ -135,6 +135,15 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
     }
   }
 
+  if (current < 5) {
+    // Stock tracking gained a "warn me at" level.
+    try {
+      await db.execAsync('ALTER TABLE medications ADD COLUMN refill_at INTEGER');
+    } catch {
+      // Column already there.
+    }
+  }
+
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
@@ -218,6 +227,7 @@ interface MedicationRow {
   start_date: string;
   duration_days: number | null;
   doses_left: number | null;
+  refill_at: number | null;
   notes: string;
   food_timing: string | null;
   created_at: string;
@@ -241,6 +251,7 @@ function toMedication(row: MedicationRow): Medication {
     startDate: row.start_date,
     durationDays: row.duration_days,
     dosesLeft: row.doses_left,
+    refillAt: row.refill_at ?? null,
     notes: row.notes,
     foodTiming: (row.food_timing as Medication['foodTiming']) ?? null,
     createdAt: row.created_at,
@@ -268,8 +279,8 @@ export async function saveMedication(med: Medication): Promise<void> {
   const db = await getDatabase();
   await db.runAsync(
     `INSERT INTO medications
-       (id, person_id, name, dose, form, times, start_date, duration_days, doses_left, notes, food_timing, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       (id, person_id, name, dose, form, times, start_date, duration_days, doses_left, refill_at, notes, food_timing, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        person_id = excluded.person_id,
        name = excluded.name,
@@ -279,6 +290,7 @@ export async function saveMedication(med: Medication): Promise<void> {
        start_date = excluded.start_date,
        duration_days = excluded.duration_days,
        doses_left = excluded.doses_left,
+       refill_at = excluded.refill_at,
        notes = excluded.notes,
        food_timing = excluded.food_timing`,
     med.id,
@@ -290,6 +302,7 @@ export async function saveMedication(med: Medication): Promise<void> {
     med.startDate,
     med.durationDays,
     med.dosesLeft,
+    med.refillAt ?? null,
     med.notes,
     med.foodTiming ?? null,
     med.createdAt,
@@ -363,17 +376,29 @@ export interface RecordActionInput {
   snoozeUntil?: Date | null;
 }
 
+export interface RecordActionResult {
+  /** Stock before and after the write, null when the medication is not tracked. */
+  stockBefore: number | null;
+  stockAfter: number | null;
+}
+
 /**
  * Writes the action for exactly one scheduled dose. The unique key
  * (medication_id, scheduled_at) makes this safe to run twice from a
  * notification action and a screen tap at the same moment.
  */
-export async function recordDoseAction(input: RecordActionInput): Promise<void> {
+export async function recordDoseAction(input: RecordActionInput): Promise<RecordActionResult> {
   const { occurrence, status, source, now } = input;
   const db = await getDatabase();
   const existing = await getLogEntry(occurrence.medicationId, occurrence.scheduledAt);
   const id = existing?.id ?? newId('log');
   const snoozeUntil = status === 'snoozed' ? (input.snoozeUntil?.toISOString() ?? null) : null;
+  const stockRow = await db.getFirstAsync<{ doses_left: number | null }>(
+    'SELECT doses_left FROM medications WHERE id = ?',
+    occurrence.medicationId,
+  );
+  const stockBefore = stockRow?.doses_left ?? null;
+  let stockAfter = stockBefore;
 
   await db.runAsync(
     `INSERT INTO dose_log
@@ -403,7 +428,10 @@ export async function recordDoseAction(input: RecordActionInput): Promise<void> 
         WHERE id = ? AND doses_left IS NOT NULL`,
       occurrence.medicationId,
     );
+    if (stockBefore !== null) stockAfter = Math.max(0, stockBefore - 1);
   }
+
+  return { stockBefore, stockAfter };
 }
 
 /** Removes the recorded action so the dose reads as pending again. */

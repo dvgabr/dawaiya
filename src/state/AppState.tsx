@@ -57,6 +57,7 @@ import {
   pendingNotificationCount,
   refreshScheduledNotifications,
 } from '../notifications/scheduler';
+import { notifyStockChange } from '../notifications/stock';
 
 interface AppContextValue {
   ready: boolean;
@@ -224,7 +225,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (new Date(occurrence.scheduledAt).getTime() > at.getTime() + 60_000) return;
       const snoozeUntil =
         status === 'snoozed' ? snoozeUntilFrom(at, settingsRef.current.snoozeMinutes) : null;
-      await recordDoseAction({ occurrence, status, source: 'app', now: at, snoozeUntil });
+      const result = await recordDoseAction({ occurrence, status, source: 'app', now: at, snoozeUntil });
+      if (status === 'taken') {
+        await notifyStockChange({
+          medicationId: occurrence.medicationId,
+          stockBefore: result.stockBefore,
+          stockAfter: result.stockAfter,
+          lang: settingsRef.current.lang,
+        });
+      }
       await sync(at);
     },
     [sync],

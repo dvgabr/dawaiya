@@ -4,8 +4,10 @@ import { Ionicons } from '@expo/vector-icons';
 
 import type { DoseItem, PersonDay } from '../domain/types';
 import { buildDayPlan, nextDose } from '../domain/schedule';
+import { isLowStockAt } from '../domain/stock';
 import { nextAppointment } from '../domain/visits';
 import {
+  dosesStockLabel,
   formatDateKeyLabel,
   formatTimeParts,
   progressLabel,
@@ -270,6 +272,13 @@ function PersonSection(props: {
               dose={dose}
               color={day.person.color}
               first={index === 0}
+              // The stock belongs to the medication, so it is shown once per
+              // medication: on its first dose of the day.
+              showStock={
+                day.doses.findIndex(
+                  (item) => item.occurrence.medicationId === dose.occurrence.medicationId,
+                ) === index
+              }
               onPress={() => props.onSelectDose(dose)}
             />
           ))
@@ -284,6 +293,7 @@ function DoseRow(props: {
   dose: DoseItem;
   color: string;
   first: boolean;
+  showStock: boolean;
   onPress: () => void;
 }) {
   const app = useApp();
@@ -296,6 +306,9 @@ function DoseRow(props: {
     dose.status === 'snoozed';
 
   const upcoming = dose.status === 'upcoming';
+  const med = app.meds.find((item) => item.id === dose.occurrence.medicationId);
+  const stockLeft = med && med.dosesLeft !== null && med.dosesLeft !== undefined ? med.dosesLeft : null;
+  const low = med ? isLowStockAt(med) : false;
 
   return (
     <Pressable
@@ -343,6 +356,31 @@ function DoseRow(props: {
           >
             {dose.occurrence.dose}
           </AppText>
+        ) : null}
+
+        {props.showStock && stockLeft !== null ? (
+          <View style={{ alignItems: rtl ? 'flex-end' : 'flex-start', marginTop: space(1) }}>
+            <View
+              style={[
+                styles.stockChip,
+                {
+                  backgroundColor:
+                    stockLeft === 0
+                      ? palette.dangerTint
+                      : low
+                        ? palette.warnTint
+                        : palette.neutralTint,
+                },
+              ]}
+            >
+              <AppText
+                variant="tiny"
+                color={stockLeft === 0 ? palette.danger : low ? palette.warn : palette.muted}
+              >
+                {stockLeft === 0 ? t(lang, 'stockEmptyBadge') : dosesStockLabel(lang, stockLeft)}
+              </AppText>
+            </View>
+          </View>
         ) : null}
       </View>
 
@@ -467,5 +505,10 @@ doseAction: {
   // doseSide: { width: 76, alignItems: 'center', gap: space(1) },
   // doseBody: { flex: 1, gap: space(0.5) },
   checkPlaceholder: { width: 44, height: 44 },
+  stockChip: {
+    borderRadius: radius.pill,
+    paddingHorizontal: space(2),
+    paddingVertical: space(0.5),
+  },
   doneMark: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

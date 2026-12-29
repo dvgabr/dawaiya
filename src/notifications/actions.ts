@@ -11,6 +11,7 @@ import {
   refreshScheduledNotifications,
   scheduleSnoozeReminder,
 } from './scheduler';
+import { notifyStockChange } from './stock';
 
 export interface ActionOutcome {
   handled: boolean;
@@ -47,7 +48,16 @@ export async function applyDoseAction(args: {
   const source: DoseSource = args.source ?? 'notification';
   const snoozeUntil = status === 'snoozed' ? snoozeUntilFrom(now, settings.snoozeMinutes) : null;
 
-  await recordDoseAction({ occurrence, status, source, now, snoozeUntil });
+  const result = await recordDoseAction({ occurrence, status, source, now, snoozeUntil });
+  if (status === 'taken') {
+    // The dose is already recorded; the reminder about the stock rides along.
+    await notifyStockChange({
+      medicationId: occurrence.medicationId,
+      stockBefore: result.stockBefore,
+      stockAfter: result.stockAfter,
+      lang: settings.lang,
+    });
+  }
 
   const refreshed = await refreshScheduledNotifications(settings, now);
 

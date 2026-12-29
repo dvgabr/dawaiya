@@ -3,7 +3,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import type { Person } from '../domain/types';
-import { isLowStock, medEndDateKey, normalizeTimes } from '../domain/schedule';
+import { medEndDateKey, normalizeTimes } from '../domain/schedule';
+import { isLowStockAt } from '../domain/stock';
 import { nextAppointment } from '../domain/visits';
 import {
   daysCountLabel,
@@ -160,10 +161,23 @@ export function PersonScreen(props: {
                           .join(' · ')}
                       </AppText>
                     </View>
-                    {isLowStock(med) ? (
-                      <View style={styles.badge}>
-                        <AppText variant="tiny" color={palette.warn}>
-                          {dosesStockLabel(lang, med.dosesLeft ?? 0)}
+                    {med.dosesLeft !== null && isLowStockAt(med) ? (
+                      <View
+                        style={[
+                          styles.badge,
+                          {
+                            backgroundColor:
+                              med.dosesLeft === 0 ? palette.dangerTint : palette.warnTint,
+                          },
+                        ]}
+                      >
+                        <AppText
+                          variant="tiny"
+                          color={med.dosesLeft === 0 ? palette.danger : palette.warn}
+                        >
+                          {med.dosesLeft === 0
+                            ? t(lang, 'stockEmptyBadge')
+                            : dosesStockLabel(lang, med.dosesLeft)}
                         </AppText>
                       </View>
                     ) : null}
