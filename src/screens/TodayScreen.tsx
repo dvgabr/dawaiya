@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import type { DoseItem, PersonDay } from '../domain/types';
 import { buildDayPlan, nextDose } from '../domain/schedule';
+import { nextAppointment } from '../domain/visits';
 import {
   formatDateKeyLabel,
   formatTimeParts,
@@ -46,6 +47,13 @@ export function TodayScreen(props: {
     graceMinutes: app.settings.graceMinutes,
   });
   const next = nextDose(plan, app.now);
+  const appointment = nextAppointment(app.visits, app.now);
+  const appointmentPerson = appointment
+    ? app.people.find((person) => person.id === appointment.personId)
+    : undefined;
+  const appointmentTime = appointment?.timeKey
+    ? formatTimeParts(appointment.timeKey, lang)
+    : null;
   const remaining = plan.reduce((sum, day) => sum + day.counts.remaining, 0);
   const total = plan.reduce((sum, day) => sum + day.counts.total, 0);
   const done = total - remaining;
@@ -119,6 +127,42 @@ export function TodayScreen(props: {
               </AppText>
             </View>
           </Card>
+        ) : null}
+
+        {appointment ? (
+          <Pressable
+            onPress={() => props.onOpenPerson(appointment.personId)}
+            accessibilityRole="button"
+            style={{ marginTop: space(3) }}
+          >
+            <Card>
+              <View style={[styles.appointmentRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                <View style={styles.appointmentIcon}>
+                  <Ionicons name="calendar" size={20} color={palette.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <AppText variant="caption" color={palette.muted} rtl={rtl}>
+                    {t(lang, 'nextAppointmentLabel')}
+                  </AppText>
+                  <AppText variant="bodyStrong" rtl={rtl} numberOfLines={2}>
+                    {[
+                      appointmentPerson?.name,
+                      appointment.doctor || appointment.specialty,
+                      formatDateKeyLabel(appointment.dateKey, lang),
+                      appointmentTime ? `${appointmentTime.clock} ${appointmentTime.period}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </AppText>
+                </View>
+                <Ionicons
+                  name={rtl ? 'chevron-back' : 'chevron-forward'}
+                  size={18}
+                  color={palette.muted}
+                />
+              </View>
+            </Card>
+          </Pressable>
         ) : null}
 
         {app.people.length === 0 ? (
@@ -270,6 +314,15 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
   content: { padding: space(5), paddingBottom: space(32) },
   headerRow: { alignItems: 'center', gap: space(3) },
+  appointmentRow: { alignItems: 'center', gap: space(3) },
+  appointmentIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: palette.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   addButton: {
     width: 52,
     height: 52,

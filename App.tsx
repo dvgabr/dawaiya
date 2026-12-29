@@ -19,6 +19,8 @@ import { PeopleScreen } from './src/screens/PeopleScreen';
 import { PersonEditorScreen } from './src/screens/PersonEditorScreen';
 import { PersonScreen } from './src/screens/PersonScreen';
 import { MedicationScreen } from './src/screens/MedicationScreen';
+import { PersonAnalyticsScreen } from './src/screens/PersonAnalyticsScreen';
+import { VisitEditorScreen } from './src/screens/VisitEditorScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { AppText, LoadingScreen, type IconName } from './src/ui/components';
@@ -35,7 +37,9 @@ type Route =
   | { name: 'tabs' }
   | { name: 'person'; personId: string }
   | { name: 'personEditor'; personId?: string }
-  | { name: 'medication'; personId: string; medId?: string };
+  | { name: 'medication'; personId: string; medId?: string }
+  | { name: 'visit'; personId: string; visitId?: string }
+  | { name: 'personAnalytics'; personId: string };
 
 const TAB_ICONS: Record<Tab, IconName> = {
   today: 'today-outline',
@@ -93,6 +97,31 @@ function Shell() {
           onEditPerson={() => setRoute({ name: 'personEditor', personId: found.id })}
           onAddMed={() => setRoute({ name: 'medication', personId: found.id })}
           onEditMed={(medId) => setRoute({ name: 'medication', personId: found.id, medId })}
+          onAddVisit={() => setRoute({ name: 'visit', personId: found.id })}
+          onEditVisit={(visitId) => setRoute({ name: 'visit', personId: found.id, visitId })}
+          onOpenAnalytics={() => setRoute({ name: 'personAnalytics', personId: found.id })}
+        />
+      );
+    }
+    if (route.name === 'visit') {
+      const visit = route.visitId
+        ? app.visits.find((item) => item.id === route.visitId)
+        : undefined;
+      return (
+        <VisitEditorScreen
+          personId={route.personId}
+          visit={visit}
+          onDone={() => setRoute({ name: 'person', personId: route.personId })}
+        />
+      );
+    }
+    if (route.name === 'personAnalytics') {
+      const found = findPerson(route.personId);
+      if (!found) return <TodayScreen onOpenPerson={(id) => setRoute({ name: 'person', personId: id })} onAddPerson={() => setRoute({ name: 'personEditor' })} onQuickAdd={(id) => setRoute({ name: 'medication', personId: id })} />;
+      return (
+        <PersonAnalyticsScreen
+          person={found}
+          onBack={() => setRoute({ name: 'person', personId: found.id })}
         />
       );
     }

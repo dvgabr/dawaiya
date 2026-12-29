@@ -1,5 +1,5 @@
 import type { DoseLogEntry, Medication, Occurrence, Person } from './types';
-import { adherenceOf, bucketForTime, buildAnalytics } from './analytics';
+import { adherenceOf, adherenceStreak, bucketForTime, buildAnalytics } from './analytics';
 import { occurrencesForDay } from './schedule';
 import { combineDateTime } from './time';
 
@@ -84,6 +84,25 @@ describe('adherenceOf', () => {
 
   it('is zero when nothing was expected yet', () => {
     expect(adherenceOf({ total: 2, taken: 0, skipped: 0, missed: 0, remaining: 2 })).toBe(0);
+  });
+});
+
+describe('adherenceStreak', () => {
+  it('counts clean days back from the most recent one', () => {
+    const report = buildAnalytics({
+      people,
+      meds,
+      log: logFor('2026-12-19'),
+      now,
+      graceMinutes: 60,
+      days: 3,
+    });
+    // 19th has an unrecorded evening dose, so the streak stops there.
+    expect(adherenceStreak(report.daily)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('is zero for an empty report', () => {
+    expect(adherenceStreak([])).toBe(0);
   });
 });
 

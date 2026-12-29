@@ -4,9 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 
 import type { Person } from '../domain/types';
 import { isLowStock, medEndDateKey, normalizeTimes } from '../domain/schedule';
+import { nextAppointment } from '../domain/visits';
 import {
   daysCountLabel,
   dosesStockLabel,
+  formatDateKeyLabel,
   foodTimingLabel,
   formLabel,
   medsCountLabel,
@@ -22,6 +24,7 @@ import {
   IconButton,
   TimePill,
 } from '../ui/components';
+import { VisitStatusChip, VisitsSection } from '../ui/VisitsSection';
 import { palette, radius, space } from '../ui/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -31,16 +34,23 @@ export function PersonScreen(props: {
   onAddMed: () => void;
   onEditMed: (medId: string) => void;
   onBack: () => void;
+  onAddVisit: () => void;
+  onEditVisit: (visitId: string) => void;
+  onOpenAnalytics: () => void;
 }) {
   const app = useApp();
   const { lang, rtl } = app;
   const insets = useSafeAreaInsets();
   const meds = app.meds.filter((med) => med.personId === props.person.id);
+  const appointment = nextAppointment(
+    app.visits.filter((visit) => visit.personId === props.person.id),
+    app.now,
+  );
 
   return (
     <View style={styles.screen}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: space(32) + insets.bottom }]}
+        contentContainerStyle={[styles.content, { paddingBottom: space(44) + insets.bottom }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.topBar, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
@@ -51,6 +61,12 @@ export function PersonScreen(props: {
             accessibilityLabel={t(lang, 'cancel')}
           />
           <View style={{ flex: 1 }} />
+          <IconButton
+            name="stats-chart-outline"
+            onPress={props.onOpenAnalytics}
+            tone="soft"
+            accessibilityLabel={t(lang, 'analytics')}
+          />
           <IconButton
             name="create-outline"
             onPress={props.onEditPerson}
@@ -68,6 +84,28 @@ export function PersonScreen(props: {
             {medsCountLabel(lang, meds.length)}
           </AppText>
         </View>
+
+        {appointment ? (
+          <Card style={{ marginBottom: space(3) }}>
+            <View style={[styles.appointmentRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <Ionicons name="calendar" size={20} color={palette.primary} />
+              <View style={{ flex: 1 }}>
+                <AppText variant="caption" color={palette.muted} rtl={rtl}>
+                  {t(lang, 'nextAppointmentLabel')}
+                </AppText>
+                <AppText variant="bodyStrong" rtl={rtl}>
+                  {[
+                    appointment.doctor || appointment.specialty || t(lang, 'appointmentTitle'),
+                    formatDateKeyLabel(appointment.dateKey, lang),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </AppText>
+              </View>
+              <VisitStatusChip status={appointment.status} lang={lang} />
+            </View>
+          </Card>
+        ) : null}
 
         {meds.length === 0 ? (
           <EmptyState
@@ -134,6 +172,12 @@ export function PersonScreen(props: {
             );
           })
         )}
+
+        <VisitsSection
+          personId={props.person.id}
+          onAdd={props.onAddVisit}
+          onEdit={props.onEditVisit}
+        />
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: space(4) + insets.bottom }]}>
@@ -157,6 +201,7 @@ const styles = StyleSheet.create({
   },
   times: { flexWrap: 'wrap', gap: space(2), marginTop: space(4) },
   meta: { alignItems: 'center', gap: space(1.5), marginTop: space(4) },
+  appointmentRow: { alignItems: 'center', gap: space(3) },
   footer: {
     position: 'absolute',
     left: 0,

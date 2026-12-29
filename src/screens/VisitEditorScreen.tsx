@@ -1,0 +1,316 @@
+import React, { useState } from 'react';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { Visit, VisitStatus } from '../domain/types';
+import { VISIT_STATUSES } from '../domain/types';
+import { addDaysToKey, dateKeyOf } from '../domain/time';
+import { formatDateKeyLabel, formatTimeParts, t } from '../i18n/strings';
+import { newId } from '../db/db';
+import { useApp } from '../state/AppState';
+import {
+  AppText,
+  Button,
+  Card,
+  Field,
+  IconButton,
+  Segmented,
+  TimePickerSheet,
+} from '../ui/components';
+import { VisitStatusChip } from '../ui/VisitsSection';
+import { palette, radius, space } from '../ui/theme';
+
+const STATUS_KEYS = {
+  planned: 'visitPlanned',
+  confirmed: 'visitConfirmed',
+  done: 'visitDone',
+  cancelled: 'visitCancelled',
+} as const;
+
+export function VisitEditorScreen(props: {
+  personId: string;
+  visit?: Visit;
+  onDone: () => void;
+}) {
+  const app = useApp();
+  const { lang, rtl } = app;
+  const insets = useSafeAreaInsets();
+  const editing = props.visit;
+
+  const [dateKey, setDateKey] = useState(editing?.dateKey ?? dateKeyOf(new Date()));
+  const [timeKey, setTimeKey] = useState<string | null>(editing?.timeKey ?? null);
+  const [doctor, setDoctor] = useState(editing?.doctor ?? '');
+  const [specialty, setSpecialty] = useState(editing?.specialty ?? '');
+  const [notes, setNotes] = useState(editing?.notes ?? '');
+  const [status, setStatus] = useState<VisitStatus>(editing?.status ?? 'planned');
+  const [pickingTime, setPickingTime] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const visitId = editing?.id ?? newId('visit');
+
+  const save = async () => {
+    const visit: Visit = {
+      id: visitId,
+      personId: props.personId,
+      dateKey,
+      timeKey,
+      doctor: doctor.trim(),
+      specialty: specialty.trim(),
+      notes: notes.trim(),
+      status,
+      createdAt: editing?.createdAt ?? new Date().toISOString(),
+      photos: editing?.photos ?? [],
+    };
+    await app.upsertVisit(visit);
+    props.onDone();
+  };
+
+  const pickPhoto = async (from: 'camera' | 'library') => {
+    setBusy(true);
+    try {
+      if (from === 'camera') {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) return;
+        const result = await ImagePicker.launchCameraAsync({ quality: 0.7 });
+        if (!result.canceled && result.assets[0]) {
+          await app.addVisitPhoto(visitId, result.assets[0].uri);
+        }
+      } else {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) return;
+        const result = await ImagePicker.launchImageLibraryAsync({ quality: 0.7 });
+        if (!result.canceled && result.assets[0]) {
+          await app.addVisitPhoto(visitId, result.assets[0].uri);
+        }
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = () => {
+    if (!editing) return;
+    Alert.alert(t(lang, 'deleteVisitTitle'), t(lang, 'deleteVisitBody'), [
+      { text: t(lang, 'keep'), style: 'cancel' },
+      {
+        text: t(lang, 'delete'),
+        style: 'destructive',
+        onPress: () => {
+          void app.removeVisit(editing.id).then(props.onDone);
+        },
+      },
+    ]);
+  };
+
+  const photos = app.visits.find((visit) => visit.id === visitId)?.photos ?? editing?.photos ?? [];
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: space(36) + insets.bottom }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.topBar, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          <IconButton name="close" onPress={props.onDone} tone="soft" accessibilityLabel={t(lang, 'cancel')} />
+        </View>
+
+        <AppText variant="title" rtl={rtl} style={{ marginBottom: space(5) }}>
+          {editing ? t(lang, 'editVisit') : t(lang, 'addVisit')}
+        </AppText>
+
+        <Card style={{ marginBottom: space(3) }}>
+          <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
+            {t(lang, 'visitDate')}
+          </AppText>
+          <View style={[styles.dateRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <IconButton
+              name={rtl ? 'chevron-forward' : 'chevron-back'}
+              tone="soft"
+              onPress={() => setDateKey((key) => addDaysToKey(key, -1))}
+            />
+            <AppText variant="bodyStrong" rtl={rtl} style={{ flex: 1, textAlign: 'center' }}>
+              {formatDateKeyLabel(dateKey, lang)}
+            </AppText>
+            <IconButton
+              name={rtl ? 'chevron-back' : 'chevron-forward'}
+              tone="soft"
+              onPress={() => setDateKey((key) => addDaysToKey(key, 1))}
+            />
+          </View>
+
+          <AppText
+            variant="caption"
+            color={palette.muted}
+            rtl={rtl}
+            style={{ marginTop: space(5), marginBottom: space(3) }}
+          >
+            {t(lang, 'visitTime')}
+          </AppText>
+          <View style={[styles.dateRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <Pressable
+              onPress={() => setPickingTime(true)}
+              accessibilityRole="button"
+              style={[styles.timeButton, { flex: 1 }]}
+            >
+              {timeKey ? (
+                <AppText variant="bodyStrong">
+                  {`${formatTimeParts(timeKey, lang).clock} ${formatTimeParts(timeKey, lang).period}`}
+                </AppText>
+              ) : (
+                <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center', gap: space(2) }}>
+                  <Ionicons name="time-outline" size={18} color={palette.muted} />
+                  <AppText variant="body" color={palette.muted}>
+                    {t(lang, 'visitTimeEmpty')}
+                  </AppText>
+                </View>
+              )}
+            </Pressable>
+            {timeKey ? (
+              <IconButton name="close-circle-outline" tone="soft" onPress={() => setTimeKey(null)} />
+            ) : null}
+          </View>
+        </Card>
+
+        <Card style={{ marginBottom: space(3) }}>
+          <Field
+            label={t(lang, 'visitDoctor')}
+            value={doctor}
+            onChangeText={setDoctor}
+            rtl={rtl}
+            placeholder={t(lang, 'visitDoctor')}
+          />
+          <Field
+            label={t(lang, 'visitSpecialty')}
+            value={specialty}
+            onChangeText={setSpecialty}
+            rtl={rtl}
+            placeholder={t(lang, 'visitSpecialty')}
+          />
+          <Field
+            label={t(lang, 'notes')}
+            value={notes}
+            onChangeText={setNotes}
+            rtl={rtl}
+            multiline
+          />
+        </Card>
+
+        <Card style={{ marginBottom: space(3) }}>
+          <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
+            {t(lang, 'visitStatusLabel')}
+          </AppText>
+          <Segmented
+            options={VISIT_STATUSES.map((value) => ({ value, label: t(lang, STATUS_KEYS[value]) }))}
+            value={status}
+            onChange={setStatus}
+            rtl={rtl}
+          />
+          <View style={{ marginTop: space(3) }}>
+            <VisitStatusChip status={status} lang={lang} />
+          </View>
+        </Card>
+
+        <Card>
+          <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
+            {t(lang, 'photos')}
+          </AppText>
+          <View style={[styles.thumbs, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            {photos.map((photo) => (
+              <View key={photo.id}>
+                <Image source={{ uri: photo.uri }} style={styles.thumb} />
+                <Pressable
+                  onPress={() => void app.removeVisitPhoto(photo.id, photo.uri)}
+                  style={styles.removePhoto}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="close" size={14} color={palette.white} />
+                </Pressable>
+              </View>
+            ))}
+          </View>
+          <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', gap: space(2), marginTop: space(3) }}>
+            <Button
+              label={t(lang, 'fromCamera')}
+              icon="camera-outline"
+              variant="tonal"
+              compact
+              disabled={busy}
+              onPress={() => void pickPhoto('camera')}
+              style={{ flex: 1 }}
+            />
+            <Button
+              label={t(lang, 'fromLibrary')}
+              icon="images-outline"
+              variant="ghost"
+              compact
+              disabled={busy}
+              onPress={() => void pickPhoto('library')}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </Card>
+
+        {editing ? (
+          <Button
+            label={t(lang, 'deleteVisitAction')}
+            icon="trash-outline"
+            variant="danger"
+            onPress={remove}
+            style={{ marginTop: space(5) }}
+          />
+        ) : null}
+      </ScrollView>
+
+      <View style={[styles.footer, { paddingBottom: space(4) + insets.bottom }]}>
+        <Button label={t(lang, 'save')} icon="checkmark" onPress={() => void save()} />
+      </View>
+
+      <TimePickerSheet
+        visible={pickingTime}
+        initial={timeKey ?? '09:00'}
+        lang={lang}
+        rtl={rtl}
+        onClose={() => setPickingTime(false)}
+        onPick={setTimeKey}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: palette.bg },
+  content: { padding: space(5), paddingBottom: space(36) },
+  topBar: { alignItems: 'center', marginBottom: space(2) },
+  dateRow: { alignItems: 'center', gap: space(2) },
+  timeButton: {
+    minHeight: 56,
+    borderRadius: radius.control,
+    backgroundColor: palette.surfaceSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  thumbs: { flexWrap: 'wrap', gap: space(2) },
+  thumb: { width: 72, height: 72, borderRadius: radius.control, backgroundColor: palette.surfaceSoft },
+  removePhoto: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: palette.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    padding: space(5),
+    backgroundColor: palette.bg,
+  },
+});

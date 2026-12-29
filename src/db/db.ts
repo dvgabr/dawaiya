@@ -14,7 +14,7 @@ import type {
 import { DEFAULT_GRACE_MINUTES, DEFAULT_SNOOZE_MINUTES, DEFAULT_WINDOW_DAYS } from '../domain/schedule';
 
 const DB_NAME = 'dawaiya.db';
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 let database: SQLite.SQLiteDatabase | null = null;
 
@@ -90,6 +90,30 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
     );
   `);
 
+  }
+
+  if (current < 3) {
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS visits (
+        id TEXT PRIMARY KEY NOT NULL,
+        person_id TEXT NOT NULL,
+        date_key TEXT NOT NULL,
+        time_key TEXT,
+        doctor TEXT NOT NULL DEFAULT '',
+        specialty TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'planned',
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_visits_person ON visits(person_id);
+      CREATE TABLE IF NOT EXISTS visit_photos (
+        id TEXT PRIMARY KEY NOT NULL,
+        visit_id TEXT NOT NULL,
+        uri TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_visit_photos_visit ON visit_photos(visit_id);
+    `);
   }
 
   if (current < 2) {

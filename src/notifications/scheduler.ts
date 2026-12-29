@@ -4,8 +4,10 @@ import type { AppSettings, Occurrence, Person } from '../domain/types';
 import { MAX_SCHEDULED_NOTIFICATIONS, occurrenceKey, upcomingOccurrences } from '../domain/schedule';
 import { coverageEnd, planNotifications, type PlannedNotification } from '../domain/notifyPlan';
 import { addDaysToKey, dateKeyOf } from '../domain/time';
-import { foodTimingLabel, formLabel, formatTimeLabel, t } from '../i18n/strings';
+import { foodTimingLabel, formLabel, formatDateKeyLabel, formatTimeLabel, t } from '../i18n/strings';
 import { listLogForRange, listMedications, listPeople } from '../db/db';
+import { listVisits } from '../db/visits';
+import { allAppointmentReminders } from '../domain/visits';
 import { DOSE_CATEGORY_ID, DOSE_CHANNEL_ID } from './setup';
 
 let foodByMed = new Map<string, string | null>();
@@ -93,6 +95,58 @@ export async function scheduleFromPlan(args: {
  * Rebuilds every pending reminder from the database. The dose log is the only
  * source of truth, so this is idempotent and safe to run on every foreground.
  */
+async function scheduleAppointments(args: {
+  settings: AppSettings;
+  now: Date;
+  people: readonly Person[];
+  budget: number;
+}): Promise<number> {
+  const { settings, now, people, budget } = args;
+  if (budget <= 0) return 0;
+  const visits = await listVisits();
+  const reminders = allAppointmentReminders(visits, now, budget);
+  const byPerson = new Map(people.map((person) => [person.id, person]));
+  const byId = new Map(visits.map((visit) => [visit.id, visit]));
+  let scheduled = 0;
+
+  for (const reminder of reminders) {
+    const visit = byId.get(reminder.visitId);
+    if (!visit) continue;
+    const person = byPerson.get(visit.personId);
+    const date = formatDateKeyLabel(visit.dateKey, settings.lang);
+    const time = visit.timeKey ?? '';
+    const body = visit.doctor
+      ? t(settings.lang, 'appointmentBody', { doctor: visit.doctor, date, time })
+      : t(settings.lang, 'appointmentBodyNoDoctor', { date, time });
+    try {
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: `${t(settings.lang, 'appointmentTitle')} · ${person?.name ?? ''}`,
+          body,
+          sound: 'default',
+          data: {
+            kind: 'appointment',
+            reminderKind: reminder.kind,
+            visitId: visit.id,
+            personId: visit.personId,
+            dateKey: visit.dateKey,
+            timeKey: visit.timeKey,
+          },
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: reminder.at,
+          channelId: DOSE_CHANNEL_ID,
+        },
+      });
+      scheduled += 1;
+    } catch {
+      // Keep going: one bad appointment must not drop the dose reminders.
+    }
+  }
+  return scheduled;
+}
+
 export interface RefreshResult {
   scheduled: number;
   coverage: Date | null;
@@ -109,8 +163,19 @@ export async function refreshScheduledNotifications(
   const occurrences = upcomingOccurrences(meds, now, settings.windowDays, MAX_SCHEDULED_NOTIFICATIONS);
   const plan = planNotifications({ occurrences, log, now });
   await Notifications.cancelAllScheduledNotificationsAsync();
-  const scheduled = await scheduleFromPlan({ plan, people, settings });
-  return { scheduled, coverage: coverageEnd(plan) };
+  // Appointments are rare and easy to miss, so they get the budget first.
+  const appointmentCount = await scheduleAppointments({
+    settings,
+    now,
+    people,
+    budget: Math.min(40, Math.floor(MAX_SCHEDULED_NOTIFICATIONS / 2)),
+  });
+  const scheduled = await scheduleFromPlan({
+    plan: plan.slice(0, MAX_SCHEDULED_NOTIFICATIONS - appointmentCount),
+    people,
+    settings,
+  });
+  return { scheduled: scheduled + appointmentCount, coverage: coverageEnd(plan) };
 }
 
 export async function scheduleSnoozeReminder(args: {

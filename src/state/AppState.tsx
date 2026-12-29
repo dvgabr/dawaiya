@@ -18,6 +18,8 @@ import type {
   Medication,
   Occurrence,
   Person,
+  Visit,
+  VisitStatus,
 } from '../domain/types';
 import { snoozeUntilFrom } from '../domain/schedule';
 import { addDaysToKey, dateKeyOf } from '../domain/time';
@@ -35,6 +37,15 @@ import {
   savePerson,
   saveSettings,
 } from '../db/db';
+import {
+  addVisitPhoto,
+  deleteVisit,
+  deleteVisitPhoto,
+  listVisits,
+  saveVisit,
+  setVisitStatus,
+} from '../db/visits';
+import { persistPhoto, removePhotoFile } from '../db/photos';
 import { applyDoseAction } from '../notifications/actions';
 import {
   configureNotifications,
@@ -54,6 +65,7 @@ interface AppContextValue {
   rtl: boolean;
   people: Person[];
   meds: Medication[];
+  visits: Visit[];
   log: DoseLogEntry[];
   now: Date;
   dayKey: string;
@@ -68,6 +80,11 @@ interface AppContextValue {
   removePerson: (personId: string) => Promise<void>;
   upsertMedication: (med: Medication) => Promise<void>;
   removeMedication: (medId: string) => Promise<void>;
+  upsertVisit: (visit: Visit) => Promise<void>;
+  removeVisit: (visitId: string) => Promise<void>;
+  changeVisitStatus: (visitId: string, status: VisitStatus) => Promise<void>;
+  addVisitPhoto: (visitId: string, sourceUri: string) => Promise<void>;
+  removeVisitPhoto: (photoId: string, uri: string) => Promise<void>;
   askPermission: () => Promise<boolean>;
   rebuildReminders: () => Promise<number>;
 }
@@ -85,6 +102,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [people, setPeople] = useState<Person[]>([]);
   const [meds, setMeds] = useState<Medication[]>([]);
+  const [visits, setVisits] = useState<Visit[]>([]);
   const [log, setLog] = useState<DoseLogEntry[]>([]);
   const [now, setNow] = useState(() => new Date());
   const [permission, setPermission] = useState<Notifications.NotificationPermissionsStatus | null>(
@@ -101,12 +119,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const sync = useCallback(async (at: Date = new Date()) => {
     const today = dateKeyOf(at);
-    const [entries, medsList] = await Promise.all([
+    const [entries, medsList, visitList] = await Promise.all([
       listLogForRange(addDaysToKey(today, -31), addDaysToKey(today, 1)),
       listMedications(),
+      listVisits(),
     ]);
     setLog(entries);
     setMeds(medsList);
+    setVisits(visitList);
     setNow(at);
     try {
       const result = await refreshScheduledNotifications(settingsRef.current, at);
@@ -254,6 +274,52 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [sync],
   );
 
+  const upsertVisit = useCallback(
+    async (visit: Visit) => {
+      await saveVisit(visit);
+      await sync();
+    },
+    [sync],
+  );
+
+  const removeVisit = useCallback(
+    async (visitId: string) => {
+      const existing = visits.find((visit) => visit.id === visitId);
+      await deleteVisit(visitId);
+      if (existing) {
+        await Promise.all(existing.photos.map((photo) => removePhotoFile(photo.uri)));
+      }
+      await sync();
+    },
+    [visits, sync],
+  );
+
+  const changeVisitStatus = useCallback(
+    async (visitId: string, status: VisitStatus) => {
+      await setVisitStatus(visitId, status);
+      await sync();
+    },
+    [sync],
+  );
+
+  const addPhotoToVisit = useCallback(
+    async (visitId: string, sourceUri: string) => {
+      const stored = await persistPhoto(sourceUri);
+      await addVisitPhoto(visitId, stored);
+      await sync();
+    },
+    [sync],
+  );
+
+  const removeVisitPhoto = useCallback(
+    async (photoId: string, uri: string) => {
+      await deleteVisitPhoto(photoId);
+      await removePhotoFile(uri);
+      await sync();
+    },
+    [sync],
+  );
+
   const askPermission = useCallback(async () => {
     const granted = await requestPermission();
     setPermission(await getPermissionStatus());
@@ -281,6 +347,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       rtl: settings.lang === 'ar',
       people,
       meds,
+      visits,
       log,
       now,
       dayKey: dateKeyOf(now),
@@ -295,6 +362,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       removePerson,
       upsertMedication,
       removeMedication,
+      upsertVisit,
+      removeVisit,
+      changeVisitStatus,
+      addVisitPhoto: addPhotoToVisit,
+      removeVisitPhoto,
       askPermission,
       rebuildReminders,
     }),
@@ -303,6 +375,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       settings,
       people,
       meds,
+      visits,
       log,
       now,
       permission,
@@ -316,6 +389,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       removePerson,
       upsertMedication,
       removeMedication,
+      upsertVisit,
+      removeVisit,
+      changeVisitStatus,
+      addPhotoToVisit,
+      removeVisitPhoto,
       askPermission,
       rebuildReminders,
     ],

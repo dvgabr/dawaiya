@@ -64,6 +64,17 @@ export interface BucketStats {
   adherence: number;
 }
 
+/** Consecutive days with nothing missed, counting back from the most recent day. */
+export function adherenceStreak(daily: readonly DayStats[]): number {
+  let streak = 0;
+  for (const day of daily) {
+    if (day.counts.total === 0) continue;
+    if (day.counts.missed > 0) break;
+    streak += 1;
+  }
+  return streak;
+}
+
 export interface AnalyticsReport {
   days: number;
   today: Stats;

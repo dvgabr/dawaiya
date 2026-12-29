@@ -116,3 +116,30 @@ export interface AppSettings {
   graceMinutes: number;
   windowDays: number;
 }
+
+export type VisitStatus = 'planned' | 'confirmed' | 'done' | 'cancelled';
+
+export const VISIT_STATUSES: readonly VisitStatus[] = ['planned', 'confirmed', 'done', 'cancelled'];
+
+export interface VisitPhoto {
+  id: string;
+  visitId: string;
+  /** Local file:// path inside the app's document directory. */
+  uri: string;
+  createdAt: string;
+}
+
+export interface Visit {
+  id: string;
+  personId: string;
+  /** Local calendar day "YYYY-MM-DD". */
+  dateKey: string;
+  /** "HH:mm" for an appointment, null for a past record. */
+  timeKey: string | null;
+  doctor: string;
+  specialty: string;
+  notes: string;
+  status: VisitStatus;
+  createdAt: string;
+  photos: VisitPhoto[];
+}
