@@ -17,6 +17,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 
 import type { DisplayStatus, Lang } from '../domain/types';
+import { useRtl } from './direction';
 import { formatTimeParts, t } from '../i18n/strings';
 import {
   MIN_TOUCH,
@@ -41,7 +42,9 @@ export function AppText(props: {
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
 }) {
-  const { children, variant = 'body', color = palette.ink, rtl, style, numberOfLines } = props;
+  const contextRtl = useRtl();
+  const { children, variant = 'body', color = palette.ink, style, numberOfLines } = props;
+  const rtl = props.rtl ?? contextRtl;
   return (
     <Text
       numberOfLines={numberOfLines}
@@ -53,6 +56,75 @@ export function AppText(props: {
     >
       {children}
     </Text>
+  );
+}
+
+/**
+ * A row that follows the reading direction. Use this instead of
+ * `flexDirection: 'row'` anywhere the order of the children matters.
+ */
+export function Row(props: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  wrap?: boolean;
+}) {
+  const rtl = useRtl();
+  return (
+    <View
+      style={[
+        { flexDirection: rtl ? 'row-reverse' : 'row' },
+        props.wrap ? { flexWrap: 'wrap' } : null,
+        props.style,
+      ]}
+    >
+      {props.children}
+    </View>
+  );
+}
+
+/**
+ * A line of short facts separated by dots. Each fact is its own Text so an
+ * Arabic label and a Latin medicine name each keep their own direction and the
+ * line still hugs the right edge in Arabic.
+ */
+export function MetaLine(props: {
+  parts: (string | null | undefined | false)[];
+  variant?: TypeVariant;
+  color?: string;
+  rtl?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const contextRtl = useRtl();
+  const rtl = props.rtl ?? contextRtl;
+  const parts = props.parts
+    .map((part) => (part === null || part === undefined || part === false ? '' : String(part)))
+    .filter((part) => part.trim().length > 0);
+  return (
+    <View
+      style={[
+        {
+          flexDirection: rtl ? 'row-reverse' : 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          columnGap: space(1.5),
+          rowGap: space(1),
+        },
+        props.style,
+      ]}
+    >
+      {parts.map((part, index) => (
+        <React.Fragment key={`${index}:${part}`}>
+          {index > 0 ? (
+            <AppText variant={props.variant} color={props.color} rtl={rtl}>
+              ·
+            </AppText>
+          ) : null}
+          <AppText variant={props.variant} color={props.color} rtl={rtl}>
+            {part}
+          </AppText>
+        </React.Fragment>
+      ))}
+    </View>
   );
 }
 
@@ -93,6 +165,7 @@ export function Button(props: {
   compact?: boolean;
 }) {
   const { label, onPress, variant = 'primary', icon, disabled, compact } = props;
+  const rtl = useRtl();
   const skin = {
     primary: { bg: palette.primary, fg: palette.white },
     tonal: { bg: palette.primaryTint, fg: palette.primary },
@@ -107,6 +180,7 @@ export function Button(props: {
       style={({ pressed }) => [
         styles.button,
         compact ? styles.buttonCompact : styles.buttonLarge,
+        { flexDirection: rtl ? 'row-reverse' : 'row' },
         { backgroundColor: skin.bg, opacity: disabled ? 0.45 : pressed ? 0.9 : 1 },
         props.style,
       ]}
@@ -215,8 +289,14 @@ export function StatusLabel(props: {
 export function TimePill(props: { timeKey: string; lang: Lang; color?: string }) {
   const parts = formatTimeParts(props.timeKey, props.lang);
   const color = props.color ?? palette.primary;
+  const rtl = useRtl();
   return (
-    <View style={[styles.timePill, { backgroundColor: tint(color, 0.12) }]}>
+    <View
+      style={[
+        styles.timePill,
+        { backgroundColor: tint(color, 0.12), flexDirection: rtl ? 'row-reverse' : 'row' },
+      ]}
+    >
       <AppText variant="bodyStrong" color={color}>
         {parts.clock}
       </AppText>

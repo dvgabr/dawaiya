@@ -94,7 +94,7 @@ export function PersonEditorScreen(props: { person?: Person; onDone: () => void 
           >
             {t(lang, 'color')}
           </AppText>
-          <View style={styles.colors}>
+          <View style={[styles.colors, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
             {personColors.map((option) => {
               const active = option === color;
               return (

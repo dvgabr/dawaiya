@@ -24,6 +24,7 @@ import { VisitEditorScreen } from './src/screens/VisitEditorScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { AppText, LoadingScreen, type IconName } from './src/ui/components';
+import { DirectionProvider } from './src/ui/direction';
 import { palette, radius, shadows, space, tint } from './src/ui/theme';
 
 // Direction is handled in JS (see `rtl` in AppState), so the native layout stays
@@ -206,6 +207,15 @@ function Shell() {
   );
 }
 
+function DirectionHost() {
+  const app = useApp();
+  return (
+    <DirectionProvider rtl={app.rtl}>
+      <Shell />
+    </DirectionProvider>
+  );
+}
+
 export default function App() {
   const [fontsLoaded] = useFonts({
     ReadexPro_400Regular,
@@ -219,7 +229,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AppProvider>
-        <Shell />
+        <DirectionHost />
       </AppProvider>
     </SafeAreaProvider>
   );

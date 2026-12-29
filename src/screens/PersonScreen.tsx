@@ -10,6 +10,7 @@ import {
   dosesStockLabel,
   formatDateKeyLabel,
   foodTimingLabel,
+  formatTimeParts,
   formLabel,
   medsCountLabel,
   t,
@@ -93,10 +94,22 @@ export function PersonScreen(props: {
                 <AppText variant="caption" color={palette.muted} rtl={rtl}>
                   {t(lang, 'nextAppointmentLabel')}
                 </AppText>
-                <AppText variant="bodyStrong" rtl={rtl}>
+                <AppText variant="bodyStrong" rtl={rtl} numberOfLines={2}>
+                  {appointment.doctor || appointment.specialty || t(lang, 'appointmentTitle')}
+                </AppText>
+                <AppText
+                  variant="caption"
+                  color={palette.muted}
+                  rtl={rtl}
+                  style={{ marginTop: space(0.5) }}
+                >
                   {[
-                    appointment.doctor || appointment.specialty || t(lang, 'appointmentTitle'),
                     formatDateKeyLabel(appointment.dateKey, lang),
+                    appointment.timeKey
+                      ? `${formatTimeParts(appointment.timeKey, lang).clock} ${
+                          formatTimeParts(appointment.timeKey, lang).period
+                        }`
+                      : null,
                   ]
                     .filter(Boolean)
                     .join(' · ')}

@@ -7,6 +7,7 @@ import { buildAnalytics } from '../domain/analytics';
 import { formatDateKeyLabel, formatTimeParts, t } from '../i18n/strings';
 import { useApp } from '../state/AppState';
 import {
+  MetaLine,
   AppText,
   Avatar,
   Card,
@@ -14,6 +15,7 @@ import {
   ProgressBar,
   SectionTitle,
 } from '../ui/components';
+import { useRtl } from '../ui/direction';
 import { palette, radius, space, tint } from '../ui/theme';
 
 const BUCKET_KEYS: Record<TimeBucket, 'bucketMorning' | 'bucketAfternoon' | 'bucketEvening' | 'bucketNight'> = {
@@ -111,7 +113,9 @@ export function AnalyticsScreen() {
 
           <SectionTitle rtl={rtl}>{t(lang, 'last14')}</SectionTitle>
           <Card>
-            <View style={[styles.chart, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            {/* A time series reads left to right in both languages: the newest day sits on
+                the right, so the bars keep their chronological order instead of flipping. */}
+            <View style={styles.chart}>
               {chart.map((day) => {
                 const takenHeight = Math.round((day.counts.taken / maxTotal) * 96);
                 const missedHeight = Math.round((day.counts.missed / maxTotal) * 96);
@@ -177,7 +181,7 @@ export function AnalyticsScreen() {
                       {t(lang, BUCKET_KEYS[bucket.bucket])}
                     </AppText>
                     <AppText variant="caption" color={palette.muted} rtl={rtl}>
-                      {`${bucket.missed} / ${bucket.total}`}
+                      {t(lang, 'ofTotal', { done: bucket.missed, total: bucket.total })}
                     </AppText>
                   </View>
                   <View style={{ marginTop: space(2) }}>
@@ -216,8 +220,9 @@ function Stat(props: { value: number; label: string; color: string }) {
 }
 
 function Legend(props: { color: string; label: string }) {
+  const rtl = useRtl();
   return (
-    <View style={styles.legendItem}>
+    <View style={[styles.legendItem, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
       <View style={[styles.legendDot, { backgroundColor: props.color }]} />
       <AppText variant="tiny" color={palette.muted}>
         {props.label}
@@ -299,9 +304,14 @@ function DayRow(props: { day: DayStats; first: boolean; lang: 'ar' | 'en'; rtl: 
                 style={[styles.missedRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
               >
                 <View style={[styles.missedDot, { backgroundColor: tint(missed.personColor, 0.5) }]} />
-                <AppText variant="tiny" color={palette.inkSoft} rtl={rtl} style={{ flex: 1 }}>
-                  {`${missed.medName} · ${missed.personName}`}
-                </AppText>
+                <View style={{ flex: 1 }}>
+                  <MetaLine
+                    rtl={rtl}
+                    variant="tiny"
+                    color={palette.inkSoft}
+                    parts={[missed.medName, missed.personName]}
+                  />
+                </View>
                 <AppText variant="tiny" color={palette.muted}>
                   {`${parts.clock} ${parts.period}`}
                 </AppText>
@@ -324,7 +334,12 @@ const styles = StyleSheet.create({
   stat: { flex: 1 },
   twoUp: { gap: space(3), marginTop: space(3) },
   halfCard: { flex: 1 },
-  chart: { alignItems: 'flex-end', justifyContent: 'space-between', gap: space(1) },
+  chart: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: space(1),
+  },
   barColumn: { flex: 1, alignItems: 'center' },
   barTrack: {
     height: 96,

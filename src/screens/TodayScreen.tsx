@@ -120,11 +120,20 @@ export function TodayScreen(props: {
                 size={18}
                 color={next ? palette.primary : palette.muted}
               />
-              <AppText variant="caption" color={palette.inkSoft} rtl={rtl} numberOfLines={1}>
-                {next && nextParts
-                  ? `${t(lang, 'nextDose')} · ${nextParts.clock} ${nextParts.period} · ${next.occurrence.medName}`
-                  : t(lang, 'nothingLeft')}
-              </AppText>
+              {next && nextParts ? (
+                <View style={{ flex: 1 }}>
+                  <AppText variant="caption" color={palette.muted} rtl={rtl}>
+                    {`${t(lang, 'nextDose')} · ${nextParts.clock} ${nextParts.period}`}
+                  </AppText>
+                  <AppText variant="bodyStrong" rtl={rtl} numberOfLines={2}>
+                    {next.occurrence.medName}
+                  </AppText>
+                </View>
+              ) : (
+                <AppText variant="caption" color={palette.inkSoft} rtl={rtl} style={{ flex: 1 }}>
+                  {t(lang, 'nothingLeft')}
+                </AppText>
+              )}
             </View>
           </Card>
         ) : null}
@@ -145,9 +154,17 @@ export function TodayScreen(props: {
                     {t(lang, 'nextAppointmentLabel')}
                   </AppText>
                   <AppText variant="bodyStrong" rtl={rtl} numberOfLines={2}>
+                    {[appointmentPerson?.name, appointment.doctor || appointment.specialty]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </AppText>
+                  <AppText
+                    variant="caption"
+                    color={palette.muted}
+                    rtl={rtl}
+                    style={{ marginTop: space(0.5) }}
+                  >
                     {[
-                      appointmentPerson?.name,
-                      appointment.doctor || appointment.specialty,
                       formatDateKeyLabel(appointment.dateKey, lang),
                       appointmentTime ? `${appointmentTime.clock} ${appointmentTime.period}` : null,
                     ]
@@ -185,12 +202,7 @@ export function TodayScreen(props: {
           ))
         )}
 
-        <AppText
-          variant="tiny"
-          color={palette.muted}
-          rtl={rtl}
-          style={{ textAlign: 'center', marginTop: space(6) }}
-        >
+        <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ marginTop: space(6) }}>
           {t(lang, 'actionHint')}
         </AppText>
       </ScrollView>
@@ -280,9 +292,13 @@ function DoseRow(props: {
         { flexDirection: rtl ? 'row-reverse' : 'row' },
       ]}
     >
-      <TimePill timeKey={dose.occurrence.timeKey} lang={lang} color={props.color} />
-      <View style={{ flex: 1 }}>
-        <AppText variant="bodyStrong" rtl={rtl} numberOfLines={1}>
+      <View style={styles.doseSide}>
+        <TimePill timeKey={dose.occurrence.timeKey} lang={lang} color={props.color} />
+        <StatusLabel status={dose.status} lang={lang} snoozeUntil={dose.entry?.snoozeUntil ?? null} />
+      </View>
+
+      <View style={styles.doseBody}>
+        <AppText variant="bodyStrong" rtl={rtl} numberOfLines={2}>
           {dose.occurrence.medName}
         </AppText>
         {dose.occurrence.dose ? (
@@ -291,7 +307,7 @@ function DoseRow(props: {
           </AppText>
         ) : null}
       </View>
-      <StatusLabel status={dose.status} lang={lang} snoozeUntil={dose.entry?.snoozeUntil ?? null} />
+
       {actionable ? (
         <RoundCheck
           label={t(lang, 'taken')}
@@ -348,7 +364,14 @@ const styles = StyleSheet.create({
   },
   personHeader: { alignItems: 'center', gap: space(2.5), marginBottom: space(3) },
   doseCard: { padding: space(2) },
-  doseRow: { alignItems: 'center', gap: space(3), paddingVertical: space(3), paddingHorizontal: space(2) },
+  doseRow: {
+    alignItems: 'center',
+    gap: space(2.5),
+    paddingVertical: space(3),
+    paddingHorizontal: space(2),
+  },
+  doseSide: { width: 76, alignItems: 'center', gap: space(1) },
+  doseBody: { flex: 1, gap: space(0.5) },
   checkPlaceholder: { width: 44, height: 44 },
   doneMark: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

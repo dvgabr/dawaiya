@@ -5,7 +5,7 @@ import type { DoseItem, DoseStatus } from '../domain/types';
 import { canActOnDose } from '../domain/schedule';
 import { foodTimingLabel, formatTimeParts, t } from '../i18n/strings';
 import { useApp } from '../state/AppState';
-import { AppText, Button, Sheet, StatusLabel } from './components';
+import { AppText, Button, Row, Sheet, StatusLabel } from './components';
 import { palette, space } from './theme';
 
 export function DoseActionsSheet(props: { dose: DoseItem | null; onClose: () => void }) {
@@ -32,11 +32,13 @@ export function DoseActionsSheet(props: { dose: DoseItem | null; onClose: () => 
             .filter(Boolean)
             .join(' · ')}
         </AppText>
-        <StatusLabel
-          status={dose.status}
-          lang={lang}
-          snoozeUntil={dose.entry?.snoozeUntil ?? null}
-        />
+        <Row style={{ alignItems: 'center' }}>
+          <StatusLabel
+            status={dose.status}
+            lang={lang}
+            snoozeUntil={dose.entry?.snoozeUntil ?? null}
+          />
+        </Row>
       </View>
 
       <View style={{ gap: space(3) }}>

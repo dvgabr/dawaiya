@@ -131,7 +131,7 @@ export function PersonAnalyticsScreen(props: { person: Person; onBack: () => voi
                         {t(lang, BUCKET_KEYS[bucket.bucket])}
                       </AppText>
                       <AppText variant="caption" color={palette.muted} rtl={rtl}>
-                        {`${bucket.missed} / ${bucket.total}`}
+                        {t(lang, 'ofTotal', { done: bucket.missed, total: bucket.total })}
                       </AppText>
                     </View>
                     <View style={{ marginTop: space(2) }}>
