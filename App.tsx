@@ -1,6 +1,14 @@
 import React, { useState } from 'react';
 import { I18nManager, Platform, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  ReadexPro_400Regular,
+  ReadexPro_500Medium,
+  ReadexPro_600SemiBold,
+  ReadexPro_700Bold,
+  useFonts,
+} from '@expo-google-fonts/readex-pro';
 
 import type { Person } from './src/domain/types';
 import { t } from './src/i18n/strings';
@@ -11,8 +19,8 @@ import { PersonScreen } from './src/screens/PersonScreen';
 import { MedicationScreen } from './src/screens/MedicationScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
-import { AppText } from './src/ui/components';
-import { palette, radius, space } from './src/ui/theme';
+import { AppText, LoadingScreen, type IconName } from './src/ui/components';
+import { palette, radius, shadows, space, tint } from './src/ui/theme';
 
 // Direction is handled in JS (see `rtl` in AppState), so the native layout stays
 // LTR. Otherwise a phone set to Arabic would flip our styles a second time.
@@ -26,6 +34,18 @@ type Route =
   | { name: 'person'; personId: string }
   | { name: 'personEditor'; personId?: string }
   | { name: 'medication'; personId: string; medId?: string };
+
+const TAB_ICONS: Record<Tab, IconName> = {
+  today: 'today-outline',
+  people: 'people-outline',
+  settings: 'settings-outline',
+};
+
+const TAB_ICONS_ACTIVE: Record<Tab, IconName> = {
+  today: 'today',
+  people: 'people',
+  settings: 'settings',
+};
 
 function Shell() {
   const app = useApp();
@@ -106,34 +126,40 @@ function Shell() {
       <ExpoStatusBar style="dark" />
       <View style={styles.body}>{body}</View>
       {showTabs ? (
-        <View style={[styles.tabBar, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          {(
-            [
-              { key: 'today', label: t(lang, 'today') },
-              { key: 'people', label: t(lang, 'people') },
-              { key: 'settings', label: t(lang, 'settings') },
-            ] as { key: Tab; label: string }[]
-          ).map((item) => {
-            const active = tab === item.key;
-            return (
-              <Pressable
-                key={item.key}
-                onPress={() => setTab(item.key)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                style={[styles.tab, active ? styles.tabActive : null]}
-              >
-                <AppText
-                  variant="label"
-                  color={active ? palette.primaryInk : palette.inkSoft}
-                  rtl={rtl}
-                  style={{ textAlign: 'center' }}
+        <View style={styles.navWrap} pointerEvents="box-none">
+          <View style={[styles.nav, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            {(
+              [
+                { key: 'today', label: t(lang, 'today') },
+                { key: 'people', label: t(lang, 'people') },
+                { key: 'settings', label: t(lang, 'settings') },
+              ] as { key: Tab; label: string }[]
+            ).map((item) => {
+              const active = tab === item.key;
+              return (
+                <Pressable
+                  key={item.key}
+                  onPress={() => setTab(item.key)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.tab, active ? styles.tabActive : null]}
                 >
-                  {item.label}
-                </AppText>
-              </Pressable>
-            );
-          })}
+                  <Ionicons
+                    name={active ? TAB_ICONS_ACTIVE[item.key] : TAB_ICONS[item.key]}
+                    size={22}
+                    color={active ? palette.primary : palette.muted}
+                  />
+                  <AppText
+                    variant="tiny"
+                    color={active ? palette.primary : palette.muted}
+                    style={{ textAlign: 'center' }}
+                  >
+                    {item.label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       ) : null}
     </View>
@@ -141,6 +167,15 @@ function Shell() {
 }
 
 export default function App() {
+  const [fontsLoaded] = useFonts({
+    ReadexPro_400Regular,
+    ReadexPro_500Medium,
+    ReadexPro_600SemiBold,
+    ReadexPro_700Bold,
+  });
+
+  if (!fontsLoaded) return <LoadingScreen label={t('ar', 'loading')} />;
+
   return (
     <AppProvider>
       <Shell />
@@ -151,21 +186,23 @@ export default function App() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: palette.bg },
   body: { flex: 1 },
-  tabBar: {
-    flexDirection: 'row',
-    gap: space(2),
-    padding: space(3),
-    paddingBottom: space(5),
-    backgroundColor: palette.card,
-    borderTopWidth: 1,
-    borderTopColor: palette.line,
+  navWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  nav: {
+    marginHorizontal: space(4),
+    marginBottom: space(4),
+    padding: space(2),
+    borderRadius: radius.pill,
+    backgroundColor: palette.surface,
+    gap: space(1),
+    ...shadows.floating,
   },
   tab: {
     flex: 1,
-    minHeight: 52,
-    borderRadius: radius.md,
+    minHeight: 56,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: space(1),
   },
-  tabActive: { backgroundColor: palette.primary },
+  tabActive: { backgroundColor: tint(palette.primary, 0.1) },
 });

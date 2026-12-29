@@ -1,18 +1,28 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import type { DoseItem, PersonDay } from '../domain/types';
-import { buildDayPlan, canActOnDose, nextDose } from '../domain/schedule';
+import { buildDayPlan, nextDose } from '../domain/schedule';
 import {
   formatDateKeyLabel,
-  formatTimeFromDate,
-  formatTimeLabel,
+  formatTimeParts,
   progressLabel,
   t,
 } from '../i18n/strings';
 import { useApp } from '../state/AppState';
-import { AppText, Button, Card, EmptyState, StatusChip } from '../ui/components';
-import { palette, radius, space } from '../ui/theme';
+import {
+  AppText,
+  Avatar,
+  Card,
+  EmptyState,
+  ProgressBar,
+  RoundCheck,
+  StatusLabel,
+  TimePill,
+} from '../ui/components';
+import { DoseActionsSheet } from '../ui/DoseActionsSheet';
+import { palette, space } from '../ui/theme';
 
 export function TodayScreen(props: {
   onOpenPerson: (personId: string) => void;
@@ -20,7 +30,7 @@ export function TodayScreen(props: {
 }) {
   const app = useApp();
   const { lang, rtl } = app;
-  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [selected, setSelected] = useState<DoseItem | null>(null);
 
   const plan = buildDayPlan({
     people: app.people,
@@ -31,262 +41,223 @@ export function TodayScreen(props: {
     graceMinutes: app.settings.graceMinutes,
   });
   const next = nextDose(plan, app.now);
-  const hasDoses = plan.some((day) => day.doses.length > 0);
   const remaining = plan.reduce((sum, day) => sum + day.counts.remaining, 0);
   const total = plan.reduce((sum, day) => sum + day.counts.total, 0);
+  const done = total - remaining;
+  const nextParts = next ? formatTimeParts(next.occurrence.timeKey, lang) : null;
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={styles.header}>
-        <AppText variant="display" rtl={rtl}>
-          {t(lang, 'todayTitle')}
-        </AppText>
-        <AppText variant="body" color={palette.muted} rtl={rtl} style={{ marginTop: space(1) }}>
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <AppText variant="caption" color={palette.muted} rtl={rtl}>
           {formatDateKeyLabel(app.dayKey, lang)}
         </AppText>
-      </View>
+        <AppText variant="display" rtl={rtl} style={{ marginTop: space(1) }}>
+          {t(lang, 'todayTitle')}
+        </AppText>
 
-      {app.permission && !app.permission.granted ? (
-        <View style={styles.banner}>
-          <AppText variant="small" color={palette.warn} rtl={rtl}>
-            {t(lang, 'notificationsDenied')}
-          </AppText>
-        </View>
-      ) : null}
+        {app.permission && !app.permission.granted ? (
+          <Card soft style={styles.banner}>
+            <View style={[styles.bannerRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <Ionicons name="notifications-off-outline" size={20} color={palette.warn} />
+              <AppText variant="caption" color={palette.warn} rtl={rtl} style={{ flex: 1 }}>
+                {t(lang, 'notificationsDenied')}
+              </AppText>
+            </View>
+          </Card>
+        ) : null}
 
-      {hasDoses ? (
-        <View style={[styles.summary, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          <View style={styles.summarySide}>
-            <AppText variant="tiny" color={palette.muted} rtl={rtl}>
-              {t(lang, 'today')}
+        {total > 0 ? (
+          <Card style={styles.hero}>
+            <View style={[styles.heroTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <AppText variant="display" rtl={rtl} style={styles.heroNumber}>
+                {remaining}
+              </AppText>
+              <AppText variant="caption" color={palette.muted} rtl={rtl} style={styles.heroTotal}>
+                {t(lang, 'dosesTotal', { n: total })}
+              </AppText>
+            </View>
+            <AppText variant="caption" color={palette.muted} rtl={rtl}>
+              {t(lang, 'remainingToday')}
             </AppText>
-            <AppText variant="strong" rtl={rtl}>
-              {remaining === 0
-                ? t(lang, 'allDone')
-                : progressLabel(lang, remaining, total)}
-            </AppText>
-          </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summarySide}>
-            <AppText variant="tiny" color={palette.muted} rtl={rtl}>
-              {t(lang, 'nextDose')}
-            </AppText>
-            <AppText variant="strong" rtl={rtl} numberOfLines={2}>
-              {next
-                ? `${
-                    next.status === 'snoozed' && next.entry?.snoozeUntil
-                      ? formatTimeFromDate(new Date(next.entry.snoozeUntil), lang)
-                      : formatTimeLabel(next.occurrence.timeKey, lang)
-                  } · ${next.occurrence.medName}`
-                : t(lang, 'nothingLeft')}
-            </AppText>
-          </View>
-        </View>
-      ) : null}
+            <View style={{ marginTop: space(4) }}>
+              <ProgressBar ratio={total === 0 ? 0 : done / total} color={palette.primary} height={10} />
+            </View>
+            <View style={[styles.heroNext, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <Ionicons
+                name={next ? 'alarm-outline' : 'checkmark-done-outline'}
+                size={18}
+                color={next ? palette.primary : palette.muted}
+              />
+              <AppText variant="caption" color={palette.inkSoft} rtl={rtl} numberOfLines={1}>
+                {next && nextParts
+                  ? `${t(lang, 'nextDose')} · ${nextParts.clock} ${nextParts.period} · ${next.occurrence.medName}`
+                  : t(lang, 'nothingLeft')}
+              </AppText>
+            </View>
+          </Card>
+        ) : null}
 
-      {app.people.length === 0 ? (
-        <EmptyState
-          title={t(lang, 'noPeopleTitle')}
-          body={t(lang, 'noPeopleBody')}
-          actionLabel={t(lang, 'addFirstPerson')}
-          onAction={props.onAddPerson}
-          rtl={rtl}
-        />
-      ) : (
-        plan.map((day) => (
-          <PersonCard
-            key={day.person.id}
-            day={day}
-            openKey={openKey}
-            onToggle={(key) => setOpenKey((current) => (current === key ? null : key))}
-            onOpenPerson={() => props.onOpenPerson(day.person.id)}
+        {app.people.length === 0 ? (
+          <EmptyState
+            icon="people-outline"
+            title={t(lang, 'noPeopleTitle')}
+            body={t(lang, 'noPeopleBody')}
+            actionLabel={t(lang, 'addFirstPerson')}
+            onAction={props.onAddPerson}
+            rtl={rtl}
           />
-        ))
-      )}
+        ) : (
+          plan.map((day) => (
+            <PersonSection
+              key={day.person.id}
+              day={day}
+              onOpenPerson={() => props.onOpenPerson(day.person.id)}
+              onSelectDose={setSelected}
+            />
+          ))
+        )}
 
-      <AppText variant="tiny" color={palette.muted} rtl={rtl} style={styles.footer}>
-        {t(lang, 'actionHint')}
-      </AppText>
-    </ScrollView>
+        <AppText
+          variant="tiny"
+          color={palette.muted}
+          rtl={rtl}
+          style={{ textAlign: 'center', marginTop: space(6) }}
+        >
+          {t(lang, 'actionHint')}
+        </AppText>
+      </ScrollView>
+
+      <DoseActionsSheet dose={selected} onClose={() => setSelected(null)} />
+    </View>
   );
 }
 
-function PersonCard(props: {
+function PersonSection(props: {
   day: PersonDay;
-  openKey: string | null;
-  onToggle: (key: string) => void;
   onOpenPerson: () => void;
+  onSelectDose: (dose: DoseItem) => void;
 }) {
   const app = useApp();
   const { lang, rtl } = app;
   const { day } = props;
 
   return (
-    <Card accent={day.person.color} style={{ marginBottom: space(3) }}>
-      <Pressable onPress={props.onOpenPerson} accessibilityRole="button">
-        <View style={[styles.personHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          <View style={[styles.dot, { backgroundColor: day.person.color }]} />
-          <AppText variant="title" rtl={rtl} style={{ flex: 1 }}>
+    <View style={{ marginTop: space(6) }}>
+      <Pressable
+        onPress={props.onOpenPerson}
+        accessibilityRole="button"
+        style={[styles.personHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+      >
+        <Avatar name={day.person.name} color={day.person.color} size={36} />
+        <View style={{ flex: 1 }}>
+          <AppText variant="headline" rtl={rtl}>
             {day.person.name}
           </AppText>
-          <AppText variant="small" color={palette.muted} rtl={rtl}>
-            {progressLabel(lang, day.counts.remaining, day.counts.total)}
-          </AppText>
         </View>
+        <AppText variant="caption" color={palette.muted} rtl={rtl}>
+          {progressLabel(lang, day.counts.remaining, day.counts.total)}
+        </AppText>
+        <Ionicons
+          name={rtl ? 'chevron-back' : 'chevron-forward'}
+          size={18}
+          color={palette.muted}
+        />
       </Pressable>
 
-      {day.doses.length === 0 ? (
-        <AppText variant="small" color={palette.muted} rtl={rtl} style={{ marginTop: space(2) }}>
-          {t(lang, 'personEmptyDay')}
-        </AppText>
-      ) : (
-        day.doses.map((dose) => (
-          <DoseRow
-            key={dose.occurrence.key}
-            dose={dose}
-            open={props.openKey === dose.occurrence.key}
-            onToggle={() => props.onToggle(dose.occurrence.key)}
-          />
-        ))
-      )}
-    </Card>
+      <Card style={styles.doseCard}>
+        {day.doses.length === 0 ? (
+          <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ padding: space(2) }}>
+            {t(lang, 'personEmptyDay')}
+          </AppText>
+        ) : (
+          day.doses.map((dose, index) => (
+            <DoseRow
+              key={dose.occurrence.key}
+              dose={dose}
+              color={day.person.color}
+              first={index === 0}
+              onPress={() => props.onSelectDose(dose)}
+            />
+          ))
+        )}
+      </Card>
+    </View>
   );
 }
 
-function DoseRow(props: { dose: DoseItem; open: boolean; onToggle: () => void }) {
+function DoseRow(props: {
+  dose: DoseItem;
+  color: string;
+  first: boolean;
+  onPress: () => void;
+}) {
   const app = useApp();
   const { lang, rtl } = app;
   const { dose } = props;
-  const interactive = canActOnDose(dose.status) || dose.entry !== null;
-  const timeLabel =
-    dose.status === 'snoozed' && dose.entry?.snoozeUntil
-      ? formatTimeFromDate(new Date(dose.entry.snoozeUntil), lang)
-      : formatTimeLabel(dose.occurrence.timeKey, lang);
   const actionable = dose.status === 'due' || dose.status === 'missed' || dose.status === 'snoozed';
+  const upcoming = dose.status === 'upcoming';
 
   return (
-    <View style={[styles.doseBlock, { borderTopColor: palette.line }]}>
-      <Pressable
-        onPress={interactive ? props.onToggle : undefined}
-        accessibilityRole={interactive ? 'button' : undefined}
-        style={[styles.doseRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
-      >
-        <AppText variant="strong" rtl={rtl} style={styles.doseTime}>
-          {timeLabel}
+    <Pressable
+      onPress={props.onPress}
+      accessibilityRole="button"
+      style={[
+        styles.doseRow,
+        !props.first ? { borderTopWidth: 1, borderTopColor: palette.line } : null,
+        { flexDirection: rtl ? 'row-reverse' : 'row' },
+      ]}
+    >
+      <TimePill timeKey={dose.occurrence.timeKey} lang={lang} color={props.color} />
+      <View style={{ flex: 1 }}>
+        <AppText variant="bodyStrong" rtl={rtl} numberOfLines={1}>
+          {dose.occurrence.medName}
         </AppText>
-        <View style={{ flex: 1 }}>
-          <AppText variant="strong" rtl={rtl} numberOfLines={1}>
-            {dose.occurrence.medName}
+        {dose.occurrence.dose ? (
+          <AppText variant="tiny" color={palette.muted} rtl={rtl} numberOfLines={1}>
+            {dose.occurrence.dose}
           </AppText>
-          {dose.occurrence.dose ? (
-            <AppText variant="tiny" color={palette.muted} rtl={rtl} numberOfLines={1}>
-              {dose.occurrence.dose}
-            </AppText>
-          ) : null}
-        </View>
-        <StatusChip status={dose.status} lang={lang} snoozeUntil={dose.entry?.snoozeUntil ?? null} />
-        {actionable ? (
-          <Pressable
-            onPress={() => void app.markDose(dose.occurrence, 'taken')}
-            accessibilityRole="button"
-            style={styles.primaryTap}
-          >
-            <AppText variant="small" color={palette.primaryInk} style={{ textAlign: 'center' }}>
-              {t(lang, 'taken')}
-            </AppText>
-          </Pressable>
         ) : null}
-        {interactive ? (
-          <Pressable
-            onPress={props.onToggle}
-            accessibilityRole="button"
-            accessibilityLabel={t(lang, 'moreActions')}
-            style={styles.moreTap}
-          >
-            <AppText variant="strong" color={palette.muted}>
-              {props.open ? '×' : '⋯'}
-            </AppText>
-          </Pressable>
-        ) : null}
-      </Pressable>
-
-      {props.open && interactive ? (
-        <View style={[styles.actions, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          {actionable ? (
-            <>
-              <Button
-                label={t(lang, 'snooze')}
-                onPress={() => void app.markDose(dose.occurrence, 'snoozed')}
-                variant="soft"
-                compact
-                style={styles.actionButton}
-              />
-              <Button
-                label={t(lang, 'skip')}
-                onPress={() => void app.markDose(dose.occurrence, 'skipped')}
-                variant="ghost"
-                compact
-                style={styles.actionButton}
-              />
-            </>
-          ) : null}
-          {dose.entry ? (
-            <Button
-              label={t(lang, 'undo')}
-              onPress={() => void app.undoDose(dose.occurrence)}
-              variant="ghost"
-              compact
-              style={styles.actionButton}
-            />
-          ) : null}
+      </View>
+      <StatusLabel status={dose.status} lang={lang} snoozeUntil={dose.entry?.snoozeUntil ?? null} />
+      {actionable ? (
+        <RoundCheck
+          label={t(lang, 'taken')}
+          onPress={() => void app.markDose(dose.occurrence, 'taken')}
+        />
+      ) : upcoming ? (
+        <View style={styles.checkPlaceholder} />
+      ) : dose.status === 'taken' ? (
+        <View style={styles.doneMark}>
+          <Ionicons name="checkmark" size={20} color={palette.primary} />
         </View>
-      ) : null}
-    </View>
+      ) : (
+        <View style={styles.doneMark} />
+      )}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
-  content: { padding: space(4), paddingBottom: space(10) },
-  header: { marginBottom: space(3), marginTop: space(2) },
-  banner: {
-    backgroundColor: palette.softWarn,
-    borderRadius: radius.md,
-    paddingHorizontal: space(3),
-    paddingVertical: space(2),
-    marginBottom: space(3),
-  },
-  summary: {
+  content: { padding: space(5), paddingBottom: space(32) },
+  banner: { marginTop: space(4), padding: space(3) },
+  bannerRow: { alignItems: 'center', gap: space(2) },
+  hero: { marginTop: space(5), padding: space(6) },
+  heroTop: { alignItems: 'flex-end', gap: space(2) },
+  heroNumber: { fontSize: 52, lineHeight: 60 },
+  heroTotal: { marginBottom: space(2.5) },
+  heroNext: {
     alignItems: 'center',
-    gap: space(3),
-    backgroundColor: palette.card,
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: radius.md,
-    paddingHorizontal: space(4),
-    paddingVertical: space(3),
-    marginBottom: space(4),
+    gap: space(2),
+    marginTop: space(4),
+    paddingTop: space(4),
+    borderTopWidth: 1,
+    borderTopColor: palette.line,
   },
-  summarySide: { flex: 1 },
-  summaryDivider: { width: 1, alignSelf: 'stretch', backgroundColor: palette.line },
-  personHeader: { alignItems: 'center', gap: space(2.5), minHeight: 32 },
-  dot: { width: 12, height: 12, borderRadius: 6 },
-  doseBlock: { borderTopWidth: 1, marginTop: space(2.5), paddingTop: space(2.5) },
-  doseRow: { alignItems: 'center', gap: space(2.5), minHeight: 52 },
-  doseTime: { width: 56 },
-  primaryTap: {
-    backgroundColor: palette.primary,
-    borderRadius: radius.pill,
-    minHeight: 40,
-    paddingHorizontal: space(3),
-    justifyContent: 'center',
-  },
-  moreTap: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  actions: { flexWrap: 'wrap', gap: space(2), marginTop: space(2) },
-  actionButton: { flexGrow: 1, minWidth: 96 },
-  footer: { textAlign: 'center', marginTop: space(3) },
+  personHeader: { alignItems: 'center', gap: space(2.5), marginBottom: space(3) },
+  doseCard: { padding: space(2) },
+  doseRow: { alignItems: 'center', gap: space(3), paddingVertical: space(3), paddingHorizontal: space(2) },
+  checkPlaceholder: { width: 44, height: 44 },
+  doneMark: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

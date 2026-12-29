@@ -1,11 +1,20 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import type { Person } from '../domain/types';
 import { isLowStock, medEndDateKey, normalizeTimes } from '../domain/schedule';
-import { daysCountLabel, dosesStockLabel, formLabel, formatTimeLabel, t } from '../i18n/strings';
+import { daysCountLabel, dosesStockLabel, formLabel, medsCountLabel, t } from '../i18n/strings';
 import { useApp } from '../state/AppState';
-import { AppText, Button, Card, EmptyState, SectionLabel } from '../ui/components';
+import {
+  AppText,
+  Avatar,
+  Button,
+  Card,
+  EmptyState,
+  IconButton,
+  TimePill,
+} from '../ui/components';
 import { palette, radius, space } from '../ui/theme';
 
 export function PersonScreen(props: {
@@ -20,130 +29,124 @@ export function PersonScreen(props: {
   const meds = app.meds.filter((med) => med.personId === props.person.id);
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={[styles.headerRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-        <Pressable onPress={props.onBack} style={styles.back} accessibilityRole="button">
-          <AppText variant="h2" color={palette.muted}>
-            {rtl ? '›' : '‹'}
-          </AppText>
-        </Pressable>
-        <View style={[styles.headerTitle, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          <View style={[styles.dot, { backgroundColor: props.person.color }]} />
-          <AppText variant="display" rtl={rtl}>
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={[styles.topBar, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          <IconButton
+            name={rtl ? 'chevron-forward' : 'chevron-back'}
+            onPress={props.onBack}
+            tone="soft"
+            accessibilityLabel={t(lang, 'cancel')}
+          />
+          <View style={{ flex: 1 }} />
+          <IconButton
+            name="create-outline"
+            onPress={props.onEditPerson}
+            tone="soft"
+            accessibilityLabel={t(lang, 'editPerson')}
+          />
+        </View>
+
+        <View style={styles.profile}>
+          <Avatar name={props.person.name} color={props.person.color} size={76} />
+          <AppText variant="title" rtl={rtl} style={{ marginTop: space(3) }}>
             {props.person.name}
           </AppText>
+          <AppText variant="caption" color={palette.muted} rtl={rtl}>
+            {medsCountLabel(lang, meds.length)}
+          </AppText>
         </View>
-      </View>
 
-      <View style={[styles.headerButtons, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-        <Button label={t(lang, 'addMed')} onPress={props.onAddMed} compact style={{ flex: 1 }} />
-        <Button
-          label={t(lang, 'editPerson')}
-          onPress={props.onEditPerson}
-          variant="ghost"
-          compact
-          style={{ flex: 1 }}
-        />
-      </View>
+        {meds.length === 0 ? (
+          <EmptyState
+            icon="medkit-outline"
+            title={t(lang, 'noMeds')}
+            body={t(lang, 'noDosesScheduled')}
+            rtl={rtl}
+          />
+        ) : (
+          meds.map((med) => {
+            const times = normalizeTimes(med.times);
+            const end = medEndDateKey(med);
+            return (
+              <Pressable
+                key={med.id}
+                onPress={() => props.onEditMed(med.id)}
+                accessibilityRole="button"
+                style={{ marginBottom: space(3) }}
+              >
+                <Card>
+                  <View style={[styles.medTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                    <View style={{ flex: 1 }}>
+                      <AppText variant="headline" rtl={rtl}>
+                        {med.name}
+                      </AppText>
+                      <AppText variant="caption" color={palette.muted} rtl={rtl}>
+                        {[med.dose, formLabel(lang, med.form)]
+                          .filter(Boolean)
+                          .filter((part, index, all) => all.indexOf(part) === index)
+                          .join(' · ')}
+                      </AppText>
+                    </View>
+                    {isLowStock(med) ? (
+                      <View style={styles.badge}>
+                        <AppText variant="tiny" color={palette.warn}>
+                          {dosesStockLabel(lang, med.dosesLeft ?? 0)}
+                        </AppText>
+                      </View>
+                    ) : null}
+                  </View>
 
-      <SectionLabel rtl={rtl}>{t(lang, 'medications')}</SectionLabel>
+                  <View style={[styles.times, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                    {times.map((time) => (
+                      <TimePill key={time} timeKey={time} lang={lang} color={props.person.color} />
+                    ))}
+                  </View>
 
-      {meds.length === 0 ? (
-        <EmptyState
-          title={t(lang, 'noMeds')}
-          body={t(lang, 'noDosesScheduled')}
-          actionLabel={t(lang, 'addMed')}
-          onAction={props.onAddMed}
-          rtl={rtl}
-        />
-      ) : (
-        meds.map((med) => {
-          const times = normalizeTimes(med.times);
-          const end = medEndDateKey(med);
-          return (
-            <Pressable
-              key={med.id}
-              onPress={() => props.onEditMed(med.id)}
-              accessibilityRole="button"
-            >
-              <Card style={{ marginBottom: space(3) }}>
-                <View style={[styles.medHeader, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                  <View style={{ flex: 1 }}>
-                    <AppText variant="h2" rtl={rtl}>
-                      {med.name}
-                    </AppText>
-                    <AppText variant="small" color={palette.muted} rtl={rtl}>
-                      {[med.dose, formLabel(lang, med.form)]
-                        .filter(Boolean)
-                        .filter((part, index, all) => all.indexOf(part) === index)
-                        .join(' · ')}
+                  <View style={[styles.meta, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                    <Ionicons name="calendar-outline" size={16} color={palette.muted} />
+                    <AppText variant="tiny" color={palette.muted} rtl={rtl}>
+                      {end ? daysCountLabel(lang, med.durationDays ?? 0) : t(lang, 'ongoing')}
+                      {med.dosesLeft !== null && !isLowStock(med)
+                        ? ` · ${dosesStockLabel(lang, med.dosesLeft)}`
+                        : ''}
                     </AppText>
                   </View>
-                  {isLowStock(med) ? (
-                    <View style={styles.badge}>
-                      <AppText variant="tiny" color={palette.warn}>
-                        {dosesStockLabel(lang, med.dosesLeft ?? 0)}
-                      </AppText>
-                    </View>
-                  ) : null}
-                </View>
+                </Card>
+              </Pressable>
+            );
+          })
+        )}
+      </ScrollView>
 
-                <View style={[styles.timeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                  {times.map((time) => (
-                    <View key={time} style={styles.timeChip}>
-                      <AppText variant="small" color={palette.primary}>
-                        {formatTimeLabel(time, lang)}
-                      </AppText>
-                    </View>
-                  ))}
-                </View>
-
-                <AppText
-                  variant="tiny"
-                  color={palette.muted}
-                  rtl={rtl}
-                  style={{ marginTop: space(2) }}
-                >
-                  {end
-                    ? `${t(lang, 'duration')}: ${daysCountLabel(lang, med.durationDays ?? 0)}`
-                    : t(lang, 'ongoing')}
-                  {med.dosesLeft !== null && !isLowStock(med)
-                    ? ` · ${dosesStockLabel(lang, med.dosesLeft)}`
-                    : ''}
-                </AppText>
-              </Card>
-            </Pressable>
-          );
-        })
-      )}
-    </ScrollView>
+      <View style={styles.footer}>
+        <Button label={t(lang, 'addMed')} icon="add" onPress={props.onAddMed} />
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
-  content: { padding: space(4), paddingBottom: space(10), paddingTop: space(3) },
-  headerRow: { alignItems: 'center', gap: space(2) },
-  headerTitle: { alignItems: 'center', gap: space(3), flex: 1 },
-  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  headerButtons: { gap: space(2), marginTop: space(4) },
-  medHeader: { alignItems: 'flex-start', gap: space(2) },
+  content: { padding: space(5), paddingBottom: space(32) },
+  topBar: { alignItems: 'center' },
+  profile: { alignItems: 'center', marginTop: space(2), marginBottom: space(6) },
+  medTop: { alignItems: 'flex-start', gap: space(2) },
   badge: {
-    backgroundColor: palette.softWarn,
-    borderRadius: radius.pill,
-    paddingHorizontal: space(2.5),
-    paddingVertical: space(1),
-  },
-  timeRow: { flexWrap: 'wrap', gap: space(2), marginTop: space(3) },
-  timeChip: {
-    backgroundColor: palette.softPrimary,
+    backgroundColor: palette.warnTint,
     borderRadius: radius.pill,
     paddingHorizontal: space(3),
-    paddingVertical: space(1.5),
+    paddingVertical: space(1),
   },
-  dot: { width: 14, height: 14, borderRadius: 7 },
+  times: { flexWrap: 'wrap', gap: space(2), marginTop: space(4) },
+  meta: { alignItems: 'center', gap: space(1.5), marginTop: space(4) },
+  footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    padding: space(5),
+    paddingBottom: space(8),
+    backgroundColor: palette.bg,
+  },
 });

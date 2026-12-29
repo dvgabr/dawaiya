@@ -5,14 +5,16 @@ import type { MedForm, Medication } from '../domain/types';
 import { MED_FORMS } from '../domain/types';
 import { normalizeTimes } from '../domain/schedule';
 import { addDaysToKey, dateKeyOf } from '../domain/time';
-import { formLabel, formatMonthYear, formatTimeLabel, t } from '../i18n/strings';
+import { formLabel, formatMonthYear, formatTimeParts, t } from '../i18n/strings';
 import { newId } from '../db/db';
 import { useApp } from '../state/AppState';
 import {
   AppText,
   Button,
+  Card,
+  Chips,
   Field,
-  SectionLabel,
+  IconButton,
   Segmented,
   Stepper,
   TimePickerSheet,
@@ -91,179 +93,210 @@ export function MedicationScreen(props: {
   };
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      <AppText variant="display" rtl={rtl} style={{ marginBottom: space(4) }}>
-        {editing ? t(lang, 'editMed') : t(lang, 'addMed')}
-      </AppText>
-
-      <Field
-        label={t(lang, 'medName')}
-        value={name}
-        onChangeText={(value) => {
-          setName(value);
-          setError(null);
-        }}
-        placeholder={t(lang, 'medNamePlaceholder')}
-        rtl={rtl}
-      />
-      <Field
-        label={t(lang, 'dose')}
-        value={dose}
-        onChangeText={setDose}
-        placeholder={t(lang, 'dosePlaceholder')}
-        rtl={rtl}
-      />
-
-      <SectionLabel rtl={rtl}>{t(lang, 'form')}</SectionLabel>
-      <View style={styles.chips}>
-        {MED_FORMS.map((value) => {
-          const active = value === form;
-          return (
-            <Pressable
-              key={value}
-              onPress={() => setForm(value)}
-              style={[styles.chip, active ? styles.chipActive : null]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-            >
-              <AppText variant="small" color={active ? palette.primaryInk : palette.inkSoft}>
-                {formLabel(lang, value)}
-              </AppText>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <SectionLabel rtl={rtl}>{t(lang, 'times')}</SectionLabel>
-      <View style={{ gap: space(2) }}>
-        {times.map((time, index) => (
-          <View
-            key={`${time}-${index}`}
-            style={[styles.timeGroup, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
-          >
-            <Pressable
-              onPress={() => setPickerFor(index)}
-              style={styles.timeButton}
-              accessibilityRole="button"
-            >
-              <AppText variant="strong">{formatTimeLabel(time, lang)}</AppText>
-            </Pressable>
-            <Pressable
-              onPress={() => setTimes((current) => current.filter((_, i) => i !== index))}
-              accessibilityRole="button"
-              accessibilityLabel={t(lang, 'removeTime')}
-              style={[styles.removeTime, { borderColor: palette.line }]}
-            >
-              <AppText variant="h2" color={palette.muted}>
-                ×
-              </AppText>
-            </Pressable>
-          </View>
-        ))}
-        <Button
-          label={t(lang, 'addTime')}
-          onPress={() => setPickerFor('new')}
-          variant="soft"
-          compact
-        />
-      </View>
-
-      <SectionLabel rtl={rtl}>{t(lang, 'startDate')}</SectionLabel>
-      <View style={[styles.dateGroup, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-        <Pressable
-          onPress={() => setStartDate((key) => addDaysToKey(key, -1))}
-          accessibilityRole="button"
-          style={styles.dateStep}
-        >
-          <AppText variant="h2" color={palette.inkSoft}>
-            −
-          </AppText>
-        </Pressable>
-        <View style={[styles.dateLabel, { borderColor: palette.line }]}>
-          <AppText variant="strong" rtl={rtl}>
-            {formatMonthYear(startDate, lang)}
-          </AppText>
-        </View>
-        <Pressable
-          onPress={() => setStartDate((key) => addDaysToKey(key, 1))}
-          accessibilityRole="button"
-          style={styles.dateStep}
-        >
-          <AppText variant="h2" color={palette.inkSoft}>
-            +
-          </AppText>
-        </Pressable>
-      </View>
-
-      <SectionLabel rtl={rtl}>{t(lang, 'duration')}</SectionLabel>
-      <Segmented
-        options={[
-          { value: 'ongoing', label: t(lang, 'ongoing') },
-          { value: 'days', label: t(lang, 'durationDays') },
-        ]}
-        value={ongoing ? 'ongoing' : 'days'}
-        onChange={(value) => setOngoing(value === 'ongoing')}
-        rtl={rtl}
-      />
-      {!ongoing ? (
-        <View style={{ marginTop: space(3) }}>
-          <Stepper
-            value={durationDays}
-            onChange={setDurationDays}
-            min={1}
-            max={365}
-            suffix={lang === 'ar' ? 'يوم' : 'days'}
-            rtl={rtl}
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.topBar, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          <IconButton
+            name="close"
+            onPress={props.onDone}
+            tone="soft"
+            accessibilityLabel={t(lang, 'cancel')}
           />
         </View>
-      ) : null}
 
-      <SectionLabel rtl={rtl}>{t(lang, 'dosesLeft')}</SectionLabel>
-      <Segmented
-        options={[
-          { value: 'off', label: t(lang, 'noStockTracking') },
-          { value: 'on', label: t(lang, 'dosesLeft') },
-        ]}
-        value={trackStock ? 'on' : 'off'}
-        onChange={(value) => setTrackStock(value === 'on')}
-        rtl={rtl}
-      />
-      {trackStock ? (
-        <View style={{ marginTop: space(3) }}>
-          <Stepper value={dosesLeft} onChange={setDosesLeft} min={0} max={999} rtl={rtl} />
-        </View>
-      ) : null}
-      <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ marginTop: space(2) }}>
-        {t(lang, 'dosesLeftHint')}
-      </AppText>
-
-      <View style={{ marginTop: space(4) }}>
-        <Field
-          label={t(lang, 'notes')}
-          value={notes}
-          onChangeText={setNotes}
-          placeholder={t(lang, 'notesPlaceholder')}
-          rtl={rtl}
-          multiline
-        />
-      </View>
-
-      {error ? (
-        <AppText variant="small" color={palette.danger} rtl={rtl} style={{ marginBottom: space(3) }}>
-          {error}
+        <AppText variant="title" rtl={rtl} style={{ marginBottom: space(5) }}>
+          {editing ? t(lang, 'editMed') : t(lang, 'addMed')}
         </AppText>
-      ) : null}
 
-      <View style={{ gap: space(3), marginTop: space(4) }}>
-        <Button label={t(lang, 'save')} onPress={() => void save()} />
-        <Button label={t(lang, 'cancel')} onPress={props.onDone} variant="ghost" />
-        {editing ? (
-          <Button label={t(lang, 'deleteMedAction')} onPress={remove} variant="danger" />
+        <Card style={{ marginBottom: space(3) }}>
+          <Field
+            label={t(lang, 'medName')}
+            value={name}
+            onChangeText={(value) => {
+              setName(value);
+              setError(null);
+            }}
+            placeholder={t(lang, 'medNamePlaceholder')}
+            rtl={rtl}
+          />
+          <Field
+            label={t(lang, 'dose')}
+            value={dose}
+            onChangeText={setDose}
+            placeholder={t(lang, 'dosePlaceholder')}
+            rtl={rtl}
+          />
+        </Card>
+
+        <Card style={{ marginBottom: space(3) }}>
+          <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
+            {t(lang, 'form')}
+          </AppText>
+          <Chips
+            options={MED_FORMS.map((value) => ({ value, label: formLabel(lang, value) }))}
+            value={form}
+            onChange={setForm}
+          />
+        </Card>
+
+        <Card style={{ marginBottom: space(3) }}>
+          <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
+            {t(lang, 'times')}
+          </AppText>
+          <View style={{ gap: space(2) }}>
+            {times.map((time, index) => {
+              const parts = formatTimeParts(time, lang);
+              return (
+                <View
+                  key={`${time}-${index}`}
+                  style={[styles.timeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+                >
+                  <Pressable
+                    onPress={() => setPickerFor(index)}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.timeButton,
+                      { opacity: pressed ? 0.8 : 1 },
+                    ]}
+                  >
+                    <AppText variant="bodyStrong">{parts.clock}</AppText>
+                    <AppText variant="caption" color={palette.muted}>
+                      {parts.period}
+                    </AppText>
+                  </Pressable>
+                  <IconButton
+                    name="trash-outline"
+                    tone="danger"
+                    size={18}
+                    onPress={() => setTimes((current) => current.filter((_, i) => i !== index))}
+                    accessibilityLabel={t(lang, 'removeTime')}
+                  />
+                </View>
+              );
+            })}
+            <Button
+              label={t(lang, 'addTime')}
+              icon="add"
+              variant="tonal"
+              compact
+              onPress={() => setPickerFor('new')}
+            />
+          </View>
+        </Card>
+
+        <Card style={{ marginBottom: space(3) }}>
+          <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
+            {t(lang, 'startDate')}
+          </AppText>
+          <View style={[styles.dateRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <IconButton
+              name={rtl ? 'chevron-forward' : 'chevron-back'}
+              onPress={() => setStartDate((key) => addDaysToKey(key, -1))}
+              tone="soft"
+            />
+            <AppText variant="bodyStrong" rtl={rtl} style={{ flex: 1, textAlign: 'center' }}>
+              {formatMonthYear(startDate, lang)}
+            </AppText>
+            <IconButton
+              name={rtl ? 'chevron-back' : 'chevron-forward'}
+              onPress={() => setStartDate((key) => addDaysToKey(key, 1))}
+              tone="soft"
+            />
+          </View>
+
+          <AppText
+            variant="caption"
+            color={palette.muted}
+            rtl={rtl}
+            style={{ marginTop: space(5), marginBottom: space(3) }}
+          >
+            {t(lang, 'duration')}
+          </AppText>
+          <Segmented
+            options={[
+              { value: 'ongoing', label: t(lang, 'ongoing') },
+              { value: 'days', label: t(lang, 'durationDays') },
+            ]}
+            value={ongoing ? 'ongoing' : 'days'}
+            onChange={(value) => setOngoing(value === 'ongoing')}
+            rtl={rtl}
+          />
+          {!ongoing ? (
+            <View style={{ marginTop: space(3) }}>
+              <Stepper
+                value={durationDays}
+                onChange={setDurationDays}
+                min={1}
+                max={365}
+                suffix={lang === 'ar' ? 'يوم' : 'days'}
+                rtl={rtl}
+              />
+            </View>
+          ) : null}
+        </Card>
+
+        <Card style={{ marginBottom: space(3) }}>
+          <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
+            {t(lang, 'dosesLeft')}
+          </AppText>
+          <Segmented
+            options={[
+              { value: 'off', label: t(lang, 'noStockTracking') },
+              { value: 'on', label: t(lang, 'dosesLeft') },
+            ]}
+            value={trackStock ? 'on' : 'off'}
+            onChange={(value) => setTrackStock(value === 'on')}
+            rtl={rtl}
+          />
+          {trackStock ? (
+            <View style={{ marginTop: space(3) }}>
+              <Stepper value={dosesLeft} onChange={setDosesLeft} min={0} max={999} rtl={rtl} />
+            </View>
+          ) : null}
+          <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ marginTop: space(3) }}>
+            {t(lang, 'dosesLeftHint')}
+          </AppText>
+        </Card>
+
+        <Card>
+          <Field
+            label={t(lang, 'notes')}
+            value={notes}
+            onChangeText={setNotes}
+            placeholder={t(lang, 'notesPlaceholder')}
+            rtl={rtl}
+            multiline
+          />
+        </Card>
+
+        {error ? (
+          <AppText
+            variant="caption"
+            color={palette.danger}
+            rtl={rtl}
+            style={{ marginTop: space(4) }}
+          >
+            {error}
+          </AppText>
         ) : null}
+
+        {editing ? (
+          <Button
+            label={t(lang, 'deleteMedAction')}
+            icon="trash-outline"
+            variant="danger"
+            onPress={remove}
+            style={{ marginTop: space(5) }}
+          />
+        ) : null}
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <Button label={t(lang, 'save')} icon="checkmark" onPress={() => void save()} />
       </View>
 
       <TimePickerSheet
@@ -277,55 +310,33 @@ export function MedicationScreen(props: {
           applyTime(pickerFor, timeKey);
         }}
       />
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
-  content: { padding: space(4), paddingBottom: space(10), paddingTop: space(3) },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
-  chip: {
-    paddingHorizontal: space(3.5),
-    paddingVertical: space(2.5),
-    borderRadius: radius.pill,
-    backgroundColor: palette.softNeutral,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  chipActive: { backgroundColor: palette.primary },
-  timeGroup: {
-    alignItems: 'stretch',
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: radius.md,
-    backgroundColor: '#FCFBF8',
-    overflow: 'hidden',
-  },
-  timeButton: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
-  removeTime: {
-    width: 52,
-    minHeight: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-  },
-  dateGroup: {
-    alignItems: 'stretch',
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: radius.md,
-    backgroundColor: '#FCFBF8',
-    overflow: 'hidden',
-  },
-  dateStep: { width: 60, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
-  dateLabel: {
+  content: { padding: space(5), paddingBottom: space(36) },
+  topBar: { alignItems: 'center', marginBottom: space(2) },
+  timeRow: { alignItems: 'center', gap: space(2) },
+  timeButton: {
     flex: 1,
-    minHeight: 52,
+    minHeight: 56,
+    borderRadius: radius.control,
+    backgroundColor: palette.surfaceSoft,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
+    gap: space(2),
+  },
+  dateRow: { alignItems: 'center', gap: space(2) },
+  footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    padding: space(5),
+    paddingBottom: space(8),
+    backgroundColor: palette.bg,
   },
 });

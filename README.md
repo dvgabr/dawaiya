@@ -13,6 +13,8 @@ npm run android
 
 نسخة الـ SDK: Expo SDK 58 (React Native 0.88، React 19.3).
 
+الخط: Readex Pro (Regular / Medium / SemiBold / Bold) من `@expo-google-fonts/readex-pro`، بيتحمّل عند فتح التطبيق وبيغطي العربي والإنجليزي بنفس العائلة، والأيقونات من `@expo/vector-icons`.
+
 ## اللي شغال في النسخة دي
 
 1. **أكتر من شخص**: كل واحد ليه اسم ولون وأدويته. إضافة/تعديل/مسح.

@@ -130,6 +130,10 @@ const ar = {
   coverageLabel: 'التذكيرات محضّرة لحد {date}',
   coverageNone: 'مفيش تذكيرات محضّرة',
   scheduledNow: 'المجدول دلوقتي: {n}',
+  loading: 'بنجهز التطبيق…',
+  doseActions: 'إجراءات الجرعة',
+  remainingToday: 'جرعة فاضلة النهاردة',
+  dosesTotal: 'من {n}',
   noStockTracking: 'مش متتبع',
   graceHint: 'لو الجرعة عدّت المدة دي من غير تسجيل، بنحسبها فاتت.',
   windowHint: 'التطبيق بيستخدم كل سعة الإشعارات المسموحة (64)، وبيجدّدها كل مرة يفتح أو تسجل جرعة.',
@@ -266,6 +270,10 @@ const en: Record<StringKey, string> = {
   coverageLabel: 'Reminders prepared until {date}',
   coverageNone: 'No reminders prepared',
   scheduledNow: 'Scheduled now: {n}',
+  loading: 'Setting things up…',
+  doseActions: 'Dose actions',
+  remainingToday: 'doses left today',
+  dosesTotal: 'of {n}',
   noStockTracking: 'Not tracked',
   graceHint: 'A dose not recorded within this window counts as missed.',
   windowHint: 'The app fills the whole notification budget (64) and refreshes it on every open and every recorded dose.',
@@ -431,4 +439,23 @@ export function daysCountLabel(lang: Lang, count: number): string {
 
 export function progressLabel(lang: Lang, remaining: number, total: number): string {
   return t(lang, 'progressLeft', { n: remaining, total });
+}
+
+export interface TimeParts {
+  clock: string;
+  period: string;
+}
+
+/**
+ * Time split into number and marker so the marker can be a separate text node.
+ * Inside one RTL string bidi moves «م» to the wrong side; two nodes cannot.
+ */
+export function formatTimeParts(timeKey: string, lang: Lang): TimeParts {
+  const parsed = parseTimeKey(timeKey);
+  if (!parsed) return { clock: timeKey, period: '' };
+  const mm = parsed.minute < 10 ? `0${parsed.minute}` : String(parsed.minute);
+  const hour12 = parsed.hour % 12 === 0 ? 12 : parsed.hour % 12;
+  const period =
+    lang === 'ar' ? (parsed.hour >= 12 ? 'م' : 'ص') : parsed.hour >= 12 ? 'PM' : 'AM';
+  return { clock: `${hour12}:${mm}`, period };
 }

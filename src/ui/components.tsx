@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -7,21 +7,38 @@ import {
   Text,
   TextInput,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type StyleProp,
   type TextInputProps,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import type { DisplayStatus, Lang } from '../domain/types';
-import { formatTimeLabel, t } from '../i18n/strings';
-import { MIN_TOUCH, palette, radius, space, typography } from './theme';
+import { formatTimeParts, t } from '../i18n/strings';
+import {
+  MIN_TOUCH,
+  palette,
+  radius,
+  shadows,
+  space,
+  tint,
+  typography,
+  type TypeVariant,
+} from './theme';
+
+export type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+/* ------------------------------------------------------------------- text */
 
 export function AppText(props: {
   children: React.ReactNode;
-  variant?: keyof typeof typography;
+  variant?: TypeVariant;
   color?: string;
   rtl?: boolean;
-  style?: StyleProp<import('react-native').TextStyle>;
+  style?: StyleProp<TextStyle>;
   numberOfLines?: number;
 }) {
   const { children, variant = 'body', color = palette.ink, rtl, style, numberOfLines } = props;
@@ -39,38 +56,48 @@ export function AppText(props: {
   );
 }
 
+/* ------------------------------------------------------------------- card */
+
 export function Card(props: {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
-  accent?: string;
+  soft?: boolean;
 }) {
   return (
-    <View
-      style={[
-        styles.card,
-        props.accent ? { borderStartWidth: 6, borderStartColor: props.accent } : null,
-        props.style,
-      ]}
-    >
-      <View style={styles.cardInner}>{props.children}</View>
+    <View style={[styles.card, props.soft ? styles.cardSoft : null, props.style]}>
+      {props.children}
     </View>
   );
 }
 
+export function SectionTitle(props: { children: string; rtl?: boolean; action?: React.ReactNode }) {
+  return (
+    <View style={[styles.sectionTitle, { flexDirection: props.rtl ? 'row-reverse' : 'row' }]}>
+      <AppText variant="caption" color={palette.muted} rtl={props.rtl} style={{ flex: 1 }}>
+        {props.children}
+      </AppText>
+      {props.action}
+    </View>
+  );
+}
+
+/* ----------------------------------------------------------------- button */
+
 export function Button(props: {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'soft' | 'ghost' | 'danger';
+  variant?: 'primary' | 'tonal' | 'ghost' | 'danger';
+  icon?: IconName;
   disabled?: boolean;
-  compact?: boolean;
   style?: StyleProp<ViewStyle>;
+  compact?: boolean;
 }) {
-  const { label, onPress, variant = 'primary', disabled, compact } = props;
-  const paletteByVariant = {
-    primary: { bg: palette.primary, text: palette.primaryInk, border: palette.primary },
-    soft: { bg: palette.softPrimary, text: palette.primary, border: palette.softPrimary },
-    ghost: { bg: 'transparent', text: palette.inkSoft, border: palette.line },
-    danger: { bg: palette.softDanger, text: palette.danger, border: palette.softDanger },
+  const { label, onPress, variant = 'primary', icon, disabled, compact } = props;
+  const skin = {
+    primary: { bg: palette.primary, fg: palette.white },
+    tonal: { bg: palette.primaryTint, fg: palette.primary },
+    ghost: { bg: palette.surfaceSoft, fg: palette.inkSoft },
+    danger: { bg: palette.dangerTint, fg: palette.danger },
   }[variant];
 
   return (
@@ -80,38 +107,83 @@ export function Button(props: {
       style={({ pressed }) => [
         styles.button,
         compact ? styles.buttonCompact : styles.buttonLarge,
-        {
-          backgroundColor: paletteByVariant.bg,
-          borderColor: paletteByVariant.border,
-          opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
-        },
+        { backgroundColor: skin.bg, opacity: disabled ? 0.45 : pressed ? 0.9 : 1 },
         props.style,
       ]}
     >
-      <Text
-        style={[
-          typography.strong,
-          { color: paletteByVariant.text, textAlign: 'center' },
-          compact ? { fontSize: 15 } : { fontSize: 17 },
-        ]}
+      {icon ? <Ionicons name={icon} size={compact ? 18 : 20} color={skin.fg} /> : null}
+      <AppText
+        variant={compact ? 'caption' : 'bodyStrong'}
+        color={skin.fg}
+        style={styles.buttonLabel}
       >
         {label}
-      </Text>
+      </AppText>
     </Pressable>
   );
 }
 
-export function StatusChip(props: { status: DisplayStatus; lang: Lang; snoozeUntil?: string | null }) {
+export function IconButton(props: {
+  name: IconName;
+  onPress: () => void;
+  tone?: 'plain' | 'soft' | 'danger';
+  size?: number;
+  accessibilityLabel?: string;
+}) {
+  const { name, onPress, tone = 'plain', size = 22 } = props;
+  const skin = {
+    plain: { bg: 'transparent', fg: palette.inkSoft },
+    soft: { bg: palette.surfaceSoft, fg: palette.ink },
+    danger: { bg: palette.dangerTint, fg: palette.danger },
+  }[tone];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.accessibilityLabel}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.iconButton,
+        { backgroundColor: skin.bg, opacity: pressed ? 0.7 : 1 },
+      ]}
+    >
+      <Ionicons name={name} size={size} color={skin.fg} />
+    </Pressable>
+  );
+}
+
+export function RoundCheck(props: { onPress: () => void; label: string }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.label}
+      onPress={props.onPress}
+      style={({ pressed }) => [styles.roundCheck, { opacity: pressed ? 0.85 : 1 }]}
+    >
+      <Ionicons name="checkmark" size={22} color={palette.white} />
+    </Pressable>
+  );
+}
+
+/* ----------------------------------------------------------------- status */
+
+export function StatusLabel(props: {
+  status: DisplayStatus;
+  lang: Lang;
+  snoozeUntil?: string | null;
+}) {
   const { status, lang, snoozeUntil } = props;
-  const label = (() => {
+  const text = (() => {
     if (status === 'snoozed' && snoozeUntil) {
       const date = new Date(snoozeUntil);
-      const time = `${date.getHours() % 12 === 0 ? 12 : date.getHours() % 12}:${
-        date.getMinutes() < 10 ? `0${date.getMinutes()}` : date.getMinutes()
-      } ${date.getHours() >= 12 ? (lang === 'ar' ? 'م' : 'PM') : lang === 'ar' ? 'ص' : 'AM'}`;
-      return t(lang, 'statusSnoozed', { time });
+      const parts = formatTimeParts(
+        `${date.getHours() < 10 ? `0${date.getHours()}` : date.getHours()}:${
+          date.getMinutes() < 10 ? `0${date.getMinutes()}` : date.getMinutes()
+        }`,
+        lang,
+      );
+      return `${t(lang, 'snoozed')} · ${parts.clock} ${parts.period}`;
     }
-    const keyByStatus = {
+    const keys = {
       taken: 'statusTaken',
       skipped: 'statusSkipped',
       missed: 'statusMissed',
@@ -119,24 +191,74 @@ export function StatusChip(props: { status: DisplayStatus; lang: Lang; snoozeUnt
       upcoming: 'statusUpcoming',
       snoozed: 'statusSnoozed',
     } as const;
-    return t(lang, keyByStatus[status]);
+    return t(lang, keys[status]);
   })();
 
-  const colors = {
-    taken: { bg: palette.softPrimary, fg: palette.primary },
-    skipped: { bg: palette.softNeutral, fg: palette.muted },
-    missed: { bg: palette.softDanger, fg: palette.danger },
-    due: { bg: palette.softWarn, fg: palette.warn },
-    upcoming: { bg: palette.softNeutral, fg: palette.inkSoft },
-    snoozed: { bg: palette.softWarn, fg: palette.warn },
+  const skin = {
+    taken: { bg: palette.primaryTint, fg: palette.primary },
+    skipped: { bg: palette.neutralTint, fg: palette.muted },
+    missed: { bg: palette.dangerTint, fg: palette.danger },
+    due: { bg: palette.warnTint, fg: palette.warn },
+    snoozed: { bg: palette.warnTint, fg: palette.warn },
+    upcoming: { bg: 'transparent', fg: palette.muted },
   }[status];
 
   return (
-    <View style={[styles.chip, { backgroundColor: colors.bg }]}>
-      <Text style={[typography.small, { color: colors.fg }]}>{label}</Text>
+    <View style={[styles.status, { backgroundColor: skin.bg }]}>
+      <AppText variant="tiny" color={skin.fg}>
+        {text}
+      </AppText>
     </View>
   );
 }
+
+export function TimePill(props: { timeKey: string; lang: Lang; color?: string }) {
+  const parts = formatTimeParts(props.timeKey, props.lang);
+  const color = props.color ?? palette.primary;
+  return (
+    <View style={[styles.timePill, { backgroundColor: tint(color, 0.12) }]}>
+      <AppText variant="bodyStrong" color={color}>
+        {parts.clock}
+      </AppText>
+      <AppText variant="tiny" color={color} style={{ marginBottom: 2 }}>
+        {parts.period}
+      </AppText>
+    </View>
+  );
+}
+
+export function Avatar(props: { name: string; color: string; size?: number }) {
+  const size = props.size ?? 44;
+  return (
+    <View
+      style={[
+        styles.avatar,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: tint(props.color, 0.16),
+        },
+      ]}
+    >
+      <AppText variant="headline" color={props.color}>
+        {props.name.trim().charAt(0)}
+      </AppText>
+    </View>
+  );
+}
+
+export function ProgressBar(props: { ratio: number; color: string; height?: number }) {
+  const ratio = Math.max(0, Math.min(1, props.ratio));
+  const height = props.height ?? 8;
+  return (
+    <View style={[styles.track, { height }]}>
+      <View style={[styles.fill, { width: `${ratio * 100}%`, height, backgroundColor: props.color }]} />
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ input */
 
 export function Field(props: {
   label: string;
@@ -151,7 +273,7 @@ export function Field(props: {
   const { label, value, onChangeText, placeholder, rtl, keyboardType, multiline, hint } = props;
   return (
     <View style={{ marginBottom: space(4) }}>
-      <AppText variant="label" color={palette.inkSoft} rtl={rtl} style={{ marginBottom: space(2) }}>
+      <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(2) }}>
         {label}
       </AppText>
       <TextInput
@@ -164,9 +286,10 @@ export function Field(props: {
         style={[
           styles.input,
           {
+            fontFamily: typography.body.fontFamily,
             textAlign: rtl ? 'right' : 'left',
             writingDirection: rtl ? 'rtl' : 'ltr',
-            minHeight: multiline ? 96 : MIN_TOUCH + 6,
+            minHeight: multiline ? 104 : MIN_TOUCH + 12,
           },
         ]}
       />
@@ -175,6 +298,46 @@ export function Field(props: {
           {hint}
         </AppText>
       ) : null}
+    </View>
+  );
+}
+
+export function Segmented<T extends string>(props: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  rtl?: boolean;
+  big?: boolean;
+}) {
+  const { options, value, onChange, big, rtl } = props;
+  return (
+    <View
+      style={[
+        styles.segmented,
+        big ? styles.segmentedBig : null,
+        { flexDirection: rtl ? 'row-reverse' : 'row' },
+      ]}
+    >
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(option.value)}
+            style={[styles.segment, active ? styles.segmentActive : null]}
+          >
+            <AppText
+              variant={big ? 'headline' : 'bodyStrong'}
+              color={active ? palette.primary : palette.muted}
+              style={{ textAlign: 'center' }}
+            >
+              {option.label}
+            </AppText>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -192,57 +355,41 @@ export function Stepper(props: {
   const clamp = (next: number) => Math.min(max, Math.max(min, next));
   return (
     <View style={[styles.stepper, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => onChange(clamp(value - step))}
-        style={styles.stepperButton}
-      >
-        <Text style={[typography.title, { color: palette.ink }]}>−</Text>
-      </Pressable>
+      <IconButton name="remove" onPress={() => onChange(clamp(value - step))} tone="soft" />
       <View style={styles.stepperValue}>
-        <Text style={[typography.strong, { color: palette.ink }]}>
+        <AppText variant="headline">
           {value}
           {suffix ? ` ${suffix}` : ''}
-        </Text>
+        </AppText>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => onChange(clamp(value + step))}
-        style={styles.stepperButton}
-      >
-        <Text style={[typography.title, { color: palette.ink }]}>+</Text>
-      </Pressable>
+      <IconButton name="add" onPress={() => onChange(clamp(value + step))} tone="soft" />
     </View>
   );
 }
 
-export function Segmented<T extends string>(props: {
+export function Chips<T extends string>(props: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
-  rtl?: boolean;
 }) {
-  const { options, value, onChange, rtl } = props;
   return (
-    <View style={[styles.segmented, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-      {options.map((option) => {
-        const active = option.value === value;
+    <View style={styles.chips}>
+      {props.options.map((option) => {
+        const active = option.value === props.value;
         return (
           <Pressable
             key={option.value}
+            onPress={() => props.onChange(option.value)}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
-            onPress={() => onChange(option.value)}
-            style={[styles.segment, active ? styles.segmentActive : null]}
+            style={[
+              styles.chip,
+              { backgroundColor: active ? palette.primaryTint : palette.surfaceSoft },
+            ]}
           >
-            <Text
-              style={[
-                typography.label,
-                { color: active ? palette.primaryInk : palette.inkSoft, textAlign: 'center' },
-              ]}
-            >
+            <AppText variant="caption" color={active ? palette.primary : palette.inkSoft}>
               {option.label}
-            </Text>
+            </AppText>
           </Pressable>
         );
       })}
@@ -250,57 +397,99 @@ export function Segmented<T extends string>(props: {
   );
 }
 
-export function ColorPicker(props: {
-  colors: readonly string[];
-  value: string;
-  onChange: (color: string) => void;
-}) {
-  return (
-    <View style={styles.colorRow}>
-      {props.colors.map((color) => {
-        const active = color === props.value;
-        return (
-          <Pressable
-            key={color}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            onPress={() => props.onChange(color)}
-            style={[
-              styles.colorDot,
-              { backgroundColor: color, borderColor: active ? palette.ink : 'transparent' },
-            ]}
-          >
-            {active ? <Text style={styles.colorTick}>✓</Text> : null}
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
+/* ------------------------------------------------------------------ sheet */
 
 export function Sheet(props: {
   visible: boolean;
   title: string;
   onClose: () => void;
   children: React.ReactNode;
+  footer?: React.ReactNode;
   rtl?: boolean;
 }) {
   return (
     <Modal visible={props.visible} animationType="slide" transparent onRequestClose={props.onClose}>
-      <View style={styles.sheetBackdrop}>
+      <View style={styles.backdrop}>
+        <Pressable style={styles.backdropFill} onPress={props.onClose} />
         <View style={styles.sheet}>
+          <View style={styles.handle} />
           <View style={[styles.sheetHeader, { flexDirection: props.rtl ? 'row-reverse' : 'row' }]}>
-            <AppText variant="h2" rtl={props.rtl}>
+            <AppText variant="title" rtl={props.rtl} style={{ flex: 1 }}>
               {props.title}
             </AppText>
-            <Pressable onPress={props.onClose} style={styles.sheetClose} accessibilityRole="button">
-              <Text style={[typography.title, { color: palette.muted }]}>×</Text>
-            </Pressable>
+            <IconButton name="close" onPress={props.onClose} tone="soft" size={20} />
           </View>
-          {props.children}
+          <ScrollView
+            style={{ flexGrow: 0 }}
+            contentContainerStyle={{ paddingBottom: space(3) }}
+            showsVerticalScrollIndicator={false}
+          >
+            {props.children}
+          </ScrollView>
+          {props.footer ? <View style={styles.sheetFooter}>{props.footer}</View> : null}
         </View>
       </View>
     </Modal>
+  );
+}
+
+/* ------------------------------------------------------------------ wheel */
+
+const WHEEL_ITEM = 56;
+
+function Wheel(props: {
+  values: number[];
+  value: number;
+  onChange: (value: number) => void;
+  format: (value: number) => string;
+}) {
+  const ref = useRef<React.ComponentRef<typeof ScrollView>>(null);
+
+  useEffect(() => {
+    const index = props.values.indexOf(props.value);
+    if (index < 0) return;
+    ref.current?.scrollTo({ y: index * WHEEL_ITEM, animated: false });
+  }, [props.value, props.values]);
+
+  const handleEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const index = Math.round(event.nativeEvent.contentOffset.y / WHEEL_ITEM);
+    const next = props.values[Math.max(0, Math.min(props.values.length - 1, index))];
+    if (next !== undefined && next !== props.value) props.onChange(next);
+  };
+
+  return (
+    <View style={styles.wheel}>
+      <View pointerEvents="none" style={styles.wheelBand} />
+      <ScrollView
+        ref={ref}
+        showsVerticalScrollIndicator={false}
+        snapToInterval={WHEEL_ITEM}
+        decelerationRate="fast"
+        onMomentumScrollEnd={handleEnd}
+        onScrollEndDrag={handleEnd}
+        contentContainerStyle={{ paddingVertical: WHEEL_ITEM }}
+      >
+        {props.values.map((item) => {
+          const active = item === props.value;
+          return (
+            <Pressable
+              key={item}
+              onPress={() => props.onChange(item)}
+              style={styles.wheelItem}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+            >
+              <AppText
+                variant={active ? 'title' : 'body'}
+                color={active ? palette.ink : palette.muted}
+              >
+                {props.format(item)}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -312,101 +501,108 @@ export function TimePickerSheet(props: {
   onPick: (timeKey: string) => void;
   onClose: () => void;
 }) {
-  const { visible, initial, lang, rtl, onPick, onClose } = props;
+  if (!props.visible) return null;
+  // Mounting only while visible lets the state start from `initial` every time
+  // the sheet opens, without syncing props into state inside an effect.
+  return <TimePickerContent {...props} />;
+}
+
+function TimePickerContent(props: {
+  initial: string;
+  lang: Lang;
+  rtl: boolean;
+  onPick: (timeKey: string) => void;
+  onClose: () => void;
+}) {
+  const { initial, lang, rtl, onPick, onClose } = props;
   const initialHour = Number(initial.split(':')[0] ?? '8');
   const initialMinute = Number(initial.split(':')[1] ?? '0');
   const [hour24, setHour24] = useState(Number.isFinite(initialHour) ? initialHour : 8);
   const [minute, setMinute] = useState(Number.isFinite(initialMinute) ? initialMinute : 0);
 
-  const hours = useMemo(() => Array.from({ length: 12 }, (_, index) => index + 1), []);
-  const minutes = useMemo(() => Array.from({ length: 12 }, (_, index) => index * 5), []);
+  const hours = Array.from({ length: 12 }, (_, index) => index + 1);
+  const minutes = Array.from({ length: 12 }, (_, index) => index * 5);
   const isPm = hour24 >= 12;
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
 
-  const pickHour = (value: number) => {
+  const setHour12 = (value: number) => {
     const base = value === 12 ? 0 : value;
     setHour24(isPm ? base + 12 : base);
   };
-  const pickPeriod = (pm: boolean) => {
+  const setPeriod = (pm: boolean) => {
     const base = hour24 % 12;
     setHour24(pm ? base + 12 : base);
   };
 
+  const timeKey = `${hour24 < 10 ? `0${hour24}` : hour24}:${minute < 10 ? `0${minute}` : minute}`;
+  const parts = formatTimeParts(timeKey, lang);
+
   return (
-    <Sheet visible={visible} title={t(lang, 'timePickerTitle')} onClose={onClose} rtl={rtl}>
-      <ScrollView contentContainerStyle={{ paddingBottom: space(6) }}>
-        <View style={[styles.pickerRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-          <Segmented
-            options={[
-              { value: 'am', label: lang === 'ar' ? 'ص' : 'AM' },
-              { value: 'pm', label: lang === 'ar' ? 'م' : 'PM' },
-            ]}
-            value={isPm ? 'pm' : 'am'}
-            onChange={(value) => pickPeriod(value === 'pm')}
-            rtl={rtl}
-          />
-        </View>
-        <AppText variant="label" color={palette.muted} rtl={rtl} style={{ marginTop: space(4) }}>
-          {t(lang, 'hours')}
-        </AppText>
-        <View style={styles.grid}>
-          {hours.map((value) => (
-            <Pressable
-              key={value}
-              onPress={() => pickHour(value)}
-              style={[styles.gridCell, value === hour12 ? styles.gridCellActive : null]}
-            >
-              <Text
-                style={[
-                  typography.strong,
-                  { color: value === hour12 ? palette.primaryInk : palette.ink, textAlign: 'center' },
-                ]}
-              >
-                {value}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-        <AppText variant="label" color={palette.muted} rtl={rtl} style={{ marginTop: space(4) }}>
-          {t(lang, 'minutes')}
-        </AppText>
-        <View style={styles.grid}>
-          {minutes.map((value) => (
-            <Pressable
-              key={value}
-              onPress={() => setMinute(value)}
-              style={[styles.gridCell, value === minute ? styles.gridCellActive : null]}
-            >
-              <Text
-                style={[
-                  typography.strong,
-                  { color: value === minute ? palette.primaryInk : palette.ink, textAlign: 'center' },
-                ]}
-              >
-                {value < 10 ? `0${value}` : value}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+    <Sheet
+      visible
+      title={t(lang, 'timePickerTitle')}
+      onClose={onClose}
+      rtl={rtl}
+      footer={
         <Button
-          label={`${t(lang, 'done')} · ${formatTimeLabel(
-            `${hour24 < 10 ? `0${hour24}` : hour24}:${minute < 10 ? `0${minute}` : minute}`,
-            lang,
-          )}`}
+          label={t(lang, 'done')}
+          icon="checkmark"
           onPress={() => {
-            onPick(
-              `${hour24 < 10 ? `0${hour24}` : hour24}:${minute < 10 ? `0${minute}` : minute}`,
-            );
+            onPick(timeKey);
             onClose();
           }}
-          style={{ marginTop: space(6) }}
         />
-      </ScrollView>
+      }
+    >
+      <View style={styles.timePreview}>
+        <AppText variant="display" color={palette.ink}>
+          {parts.clock}
+        </AppText>
+        <AppText variant="headline" color={palette.muted}>
+          {parts.period}
+        </AppText>
+      </View>
+
+      <View style={[styles.wheels, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+        <View style={{ flex: 1 }}>
+          <AppText variant="caption" color={palette.muted} rtl={rtl} style={styles.wheelLabel}>
+            {t(lang, 'hours')}
+          </AppText>
+          <Wheel values={hours} value={hour12} onChange={setHour12} format={(v) => String(v)} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <AppText variant="caption" color={palette.muted} rtl={rtl} style={styles.wheelLabel}>
+            {t(lang, 'minutes')}
+          </AppText>
+          <Wheel
+            values={minutes}
+            value={minute}
+            onChange={setMinute}
+            format={(v) => (v < 10 ? `0${v}` : String(v))}
+          />
+        </View>
+      </View>
+
+      <View style={{ marginTop: space(4) }}>
+        <Segmented
+          big
+          options={[
+            { value: 'am', label: lang === 'ar' ? 'ص' : 'AM' },
+            { value: 'pm', label: lang === 'ar' ? 'م' : 'PM' },
+          ]}
+          value={isPm ? 'pm' : 'am'}
+          onChange={(value) => setPeriod(value === 'pm')}
+          rtl={rtl}
+        />
+      </View>
     </Sheet>
   );
 }
 
+/* ------------------------------------------------------------------ empty */
+
 export function EmptyState(props: {
+  icon: IconName;
   title: string;
   body: string;
   actionLabel?: string;
@@ -415,7 +611,14 @@ export function EmptyState(props: {
 }) {
   return (
     <View style={styles.empty}>
-      <AppText variant="h2" rtl={props.rtl} style={{ textAlign: 'center' }}>
+      <View style={styles.emptyIcon}>
+        <Ionicons name={props.icon} size={30} color={palette.primary} />
+      </View>
+      <AppText
+        variant="headline"
+        rtl={props.rtl}
+        style={{ textAlign: 'center', marginTop: space(4) }}
+      >
         {props.title}
       </AppText>
       <AppText
@@ -427,118 +630,199 @@ export function EmptyState(props: {
         {props.body}
       </AppText>
       {props.actionLabel && props.onAction ? (
-        <Button label={props.actionLabel} onPress={props.onAction} style={{ marginTop: space(5) }} />
+        <Button
+          label={props.actionLabel}
+          icon="add"
+          onPress={props.onAction}
+          style={{ marginTop: space(6), alignSelf: 'stretch' }}
+        />
       ) : null}
     </View>
   );
 }
 
-export function SectionLabel(props: { children: string; rtl?: boolean }) {
+export function LoadingScreen(props: { label: string }) {
   return (
-    <AppText
-      variant="label"
-      color={palette.muted}
-      rtl={props.rtl}
-      style={{ marginBottom: space(2), marginTop: space(4) }}
-    >
-      {props.children}
-    </AppText>
+    <View style={styles.loading}>
+      <View style={styles.loadingMark}>
+        <Ionicons name="medkit" size={30} color={palette.primary} />
+      </View>
+      <AppText variant="caption" color={palette.muted} style={{ marginTop: space(4) }}>
+        {props.label}
+      </AppText>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: palette.card,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: palette.line,
+    backgroundColor: palette.surface,
+    borderRadius: radius.card,
+    padding: space(5),
+    ...shadows.card,
   },
-  cardInner: { padding: space(4) },
+  cardSoft: { backgroundColor: palette.surfaceSoft, shadowOpacity: 0 },
+  sectionTitle: {
+    alignItems: 'center',
+    marginTop: space(6),
+    marginBottom: space(3),
+    gap: space(2),
+  },
   button: {
-    borderRadius: radius.md,
-    borderWidth: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: space(4),
+    gap: space(2),
+    borderRadius: radius.control,
+    paddingHorizontal: space(5),
   },
   buttonLarge: { minHeight: 56 },
-  buttonCompact: { minHeight: 44, paddingHorizontal: space(3) },
-  chip: {
-    borderRadius: radius.pill,
-    paddingHorizontal: space(3),
-    paddingVertical: space(1.5),
-    alignSelf: 'flex-start',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: radius.md,
-    paddingHorizontal: space(3.5),
-    paddingVertical: space(3),
-    fontSize: 17,
-    color: palette.ink,
-    backgroundColor: '#FCFBF8',
-  },
-  stepper: {
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: palette.line,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    backgroundColor: '#FCFBF8',
-  },
-  stepperButton: {
-    width: 56,
-    minHeight: MIN_TOUCH + 8,
+  buttonCompact: { minHeight: 44, paddingHorizontal: space(4) },
+  buttonLabel: { textAlign: 'center' },
+  iconButton: {
+    width: MIN_TOUCH,
+    height: MIN_TOUCH,
+    borderRadius: MIN_TOUCH / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepperValue: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: MIN_TOUCH + 8 },
-  segmented: {
-    backgroundColor: palette.softNeutral,
-    borderRadius: radius.md,
-    padding: space(1),
-  },
-  segment: { flex: 1, paddingVertical: space(2.5), borderRadius: radius.sm, minHeight: 44, justifyContent: 'center' },
-  segmentActive: { backgroundColor: palette.primary },
-  colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
-  colorDot: {
+  roundCheck: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    borderWidth: 3,
+    backgroundColor: palette.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.card,
+  },
+  status: {
+    borderRadius: radius.pill,
+    paddingHorizontal: space(2.5),
+    paddingVertical: space(1),
+  },
+  timePill: {
+    minWidth: 72,
+    borderRadius: radius.control,
+    paddingVertical: space(2),
+    paddingHorizontal: space(2),
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  avatar: { alignItems: 'center', justifyContent: 'center' },
+  track: {
+    borderRadius: radius.pill,
+    backgroundColor: palette.neutralTint,
+    overflow: 'hidden',
+  },
+  fill: { borderRadius: radius.pill },
+  input: {
+    borderRadius: radius.control,
+    paddingHorizontal: space(4),
+    paddingVertical: space(3),
+    fontSize: 16,
+    color: palette.ink,
+    backgroundColor: palette.surfaceSoft,
+  },
+  segmented: {
+    flexDirection: 'row',
+    backgroundColor: palette.surfaceSoft,
+    borderRadius: radius.control,
+    padding: space(1),
+    gap: space(1),
+  },
+  segmentedBig: { padding: space(1.5), gap: space(1.5) },
+  segment: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: radius.control - 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  colorTick: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
-  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(20,30,26,0.35)', justifyContent: 'flex-end' },
-  sheet: {
-    backgroundColor: palette.card,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: space(5),
-    maxHeight: '88%',
-  },
-  sheetHeader: {
+  segmentActive: { backgroundColor: palette.white, ...shadows.card },
+  stepper: {
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: space(4),
+    backgroundColor: palette.surfaceSoft,
+    borderRadius: radius.control,
+    padding: space(1),
   },
-  sheetClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  pickerRow: { justifyContent: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2), marginTop: space(2) },
-  gridCell: {
-    minWidth: 60,
-    minHeight: MIN_TOUCH,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: palette.line,
+  stepperValue: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
+  chip: {
+    paddingHorizontal: space(4),
+    paddingVertical: space(2.5),
+    borderRadius: radius.pill,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  backdrop: { flex: 1, justifyContent: 'flex-end' },
+  backdropFill: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(16,26,22,0.35)',
+  },
+  sheet: {
+    backgroundColor: palette.surface,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    paddingHorizontal: space(5),
+    paddingTop: space(3),
+    paddingBottom: space(2),
+    maxHeight: '92%',
+    ...shadows.sheet,
+  },
+  handle: {
+    width: 44,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: palette.line,
+    alignSelf: 'center',
+    marginBottom: space(3),
+  },
+  sheetHeader: { alignItems: 'center', gap: space(3), marginBottom: space(3) },
+  sheetFooter: { paddingTop: space(3), paddingBottom: space(4) },
+  wheel: { height: WHEEL_ITEM * 3, overflow: 'hidden' },
+  wheelItem: { height: WHEEL_ITEM, alignItems: 'center', justifyContent: 'center' },
+  wheelBand: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: WHEEL_ITEM,
+    height: WHEEL_ITEM,
+    borderRadius: radius.control,
+    backgroundColor: palette.primaryTint,
+    opacity: 0.7,
+  },
+  wheels: { gap: space(4), marginTop: space(4) },
+  wheelLabel: { textAlign: 'center', marginBottom: space(1) },
+  timePreview: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: space(2),
+    marginTop: space(2),
+  },
+  empty: { paddingVertical: space(12), paddingHorizontal: space(4), alignItems: 'center' },
+  emptyIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: palette.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FCFBF8',
-    flexGrow: 1,
   },
-  gridCellActive: { backgroundColor: palette.primary, borderColor: palette.primary },
-  empty: { paddingVertical: space(10), paddingHorizontal: space(4), alignItems: 'center' },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.bg },
+  loadingMark: {
+    width: 72,
+    height: 72,
+    borderRadius: 24,
+    backgroundColor: palette.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

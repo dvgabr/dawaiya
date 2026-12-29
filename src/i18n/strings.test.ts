@@ -1,5 +1,6 @@
 import {
   daysCountLabel,
+  formatTimeParts,
   dosesStockLabel,
   formatTimeFromDate,
   formatTimeLabel,
@@ -31,6 +32,19 @@ describe('time labels', () => {
 
   it('falls back to the raw value when the time is unparseable', () => {
     expect(formatTimeLabel('nope', 'ar')).toBe('nope');
+  });
+});
+
+describe('time parts', () => {
+  it('splits the clock and its marker so bidi cannot reorder them', () => {
+    expect(formatTimeParts('20:00', 'ar')).toEqual({ clock: '8:00', period: 'م' });
+    expect(formatTimeParts('08:05', 'ar')).toEqual({ clock: '8:05', period: 'ص' });
+    expect(formatTimeParts('00:00', 'ar')).toEqual({ clock: '12:00', period: 'ص' });
+    expect(formatTimeParts('13:30', 'en')).toEqual({ clock: '1:30', period: 'PM' });
+  });
+
+  it('falls back to the raw value when unparseable', () => {
+    expect(formatTimeParts('nope', 'ar')).toEqual({ clock: 'nope', period: '' });
   });
 });
 
