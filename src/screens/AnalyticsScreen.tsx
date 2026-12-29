@@ -113,9 +113,11 @@ export function AnalyticsScreen() {
 
           <SectionTitle rtl={rtl}>{t(lang, 'last14')}</SectionTitle>
           <Card>
-            {/* A time series reads left to right in both languages: the newest day sits on
-                the right, so the bars keep their chronological order instead of flipping. */}
-            <View style={styles.chart}>
+            {/* The chart follows the reading direction: in Arabic the timeline starts
+                at the right with the oldest day and walks left towards today, so the
+                bars read the same way the rest of the screen does. English keeps
+                oldest on the left. */}
+            <View style={[styles.chart, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
               {chart.map((day) => {
                 const takenHeight = Math.round((day.counts.taken / maxTotal) * 96);
                 const missedHeight = Math.round((day.counts.missed / maxTotal) * 96);
@@ -335,7 +337,6 @@ const styles = StyleSheet.create({
   twoUp: { gap: space(3), marginTop: space(3) },
   halfCard: { flex: 1 },
   chart: {
-    flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
     gap: space(1),
