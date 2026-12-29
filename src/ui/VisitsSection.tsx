@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import type { Visit, VisitStatus } from '../domain/types';
@@ -7,6 +7,7 @@ import { sortVisits } from '../domain/visits';
 import { formatDateKeyLabel, formatTimeParts, t } from '../i18n/strings';
 import { useApp } from '../state/AppState';
 import { AppText, Button, Card, IconButton, PhoneLine, SectionTitle } from './components';
+import { PhotoViewer } from './PhotoViewer';
 import { palette, radius, space, tint } from './theme';
 
 const STATUS_KEYS: Record<VisitStatus, 'visitPlanned' | 'visitConfirmed' | 'visitDone' | 'visitCancelled'> = {
@@ -42,7 +43,7 @@ export function VisitsSection(props: {
 }) {
   const app = useApp();
   const { lang, rtl } = app;
-  const [viewer, setViewer] = useState<string | null>(null);
+  const [viewer, setViewer] = useState<{ uris: string[]; index: number } | null>(null);
 
   const visits = sortVisits(app.visits.filter((visit) => visit.personId === props.personId));
   const shown = props.limit ? visits.slice(0, props.limit) : visits;
@@ -88,26 +89,31 @@ export function VisitsSection(props: {
             key={visit.id}
             visit={visit}
             onEdit={() => props.onEdit(visit.id)}
-            onViewPhoto={setViewer}
+            onViewPhoto={(uris, index) => setViewer({ uris, index })}
           />
         ))
       )}
 
-      <Modal visible={viewer !== null} transparent animationType="fade">
-        <Pressable style={styles.viewerBackdrop} onPress={() => setViewer(null)}>
-          {viewer ? <Image source={{ uri: viewer }} style={styles.viewerImage} resizeMode="contain" /> : null}
-        </Pressable>
-      </Modal>
+      <PhotoViewer
+        uris={viewer?.uris ?? []}
+        index={viewer?.index ?? null}
+        onClose={() => setViewer(null)}
+      />
     </View>
   );
 }
 
-function VisitCard(props: { visit: Visit; onEdit: () => void; onViewPhoto: (uri: string) => void }) {
+function VisitCard(props: {
+  visit: Visit;
+  onEdit: () => void;
+  onViewPhoto: (uris: string[], index: number) => void;
+}) {
   const app = useApp();
   const { lang, rtl } = app;
   const { visit } = props;
   const parts = visit.timeKey ? formatTimeParts(visit.timeKey, lang) : null;
   const isFuture = visit.dateKey >= app.dayKey;
+  const photoUris = visit.photos.map((photo) => photo.uri);
 
   return (
     <Pressable
@@ -159,10 +165,10 @@ function VisitCard(props: { visit: Visit; onEdit: () => void; onViewPhoto: (uri:
 
         {visit.photos.length > 0 ? (
           <View style={[styles.thumbs, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            {visit.photos.slice(0, 4).map((photo) => (
+            {visit.photos.slice(0, 4).map((photo, index) => (
               <Pressable
                 key={photo.id}
-                onPress={() => props.onViewPhoto(photo.uri)}
+                onPress={() => props.onViewPhoto(photoUris, index)}
                 accessibilityRole="button"
               >
                 <Image source={{ uri: photo.uri }} style={styles.thumb} />
@@ -186,12 +192,4 @@ const styles = StyleSheet.create({
   iconWrap: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   thumbs: { gap: space(2), marginTop: space(3) },
   thumb: { width: 56, height: 56, borderRadius: radius.small, backgroundColor: palette.surfaceSoft },
-  viewerBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(8,14,12,0.94)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: space(3),
-  },
-  viewerImage: { width: '100%', height: '80%' },
 });

@@ -19,6 +19,7 @@ import type {
   Occurrence,
   Person,
   Visit,
+  VisitPhoto,
   VisitStatus,
 } from '../domain/types';
 import { snoozeUntilFrom } from '../domain/schedule';
@@ -84,7 +85,7 @@ interface AppContextValue {
   upsertVisit: (visit: Visit) => Promise<void>;
   removeVisit: (visitId: string) => Promise<void>;
   changeVisitStatus: (visitId: string, status: VisitStatus) => Promise<void>;
-  addVisitPhoto: (visitId: string, sourceUri: string) => Promise<void>;
+  addVisitPhoto: (visitId: string, sourceUri: string) => Promise<VisitPhoto>;
   removeVisitPhoto: (photoId: string, uri: string) => Promise<void>;
   askPermission: () => Promise<boolean>;
   rebuildReminders: () => Promise<number>;
@@ -113,12 +114,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [coverage, setCoverage] = useState<string | null>(null);
 
   const settingsRef = useRef(settings);
+  const syncSeq = useRef(0);
 
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
 
   const sync = useCallback(async (at: Date = new Date()) => {
+    const seq = ++syncSeq.current;
     const today = dateKeyOf(at);
     const [entries, medsList, visitList] = await Promise.all([
       // 90 days back so the doctor report can cover three months.
@@ -126,6 +129,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       listMedications(),
       listVisits(),
     ]);
+    // A newer sync (e.g. one triggered after a photo is added) has already
+    // published fresher data; never overwrite it with this older result.
+    if (seq !== syncSeq.current) return;
     setLog(entries);
     setMeds(medsList);
     setVisits(visitList);
@@ -315,8 +321,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const addPhotoToVisit = useCallback(
     async (visitId: string, sourceUri: string) => {
       const stored = await persistPhoto(sourceUri);
-      await addVisitPhoto(visitId, stored);
+      const photo = await addVisitPhoto(visitId, stored);
+      setVisits((prev) =>
+        prev.map((visit) =>
+          visit.id === visitId ? { ...visit, photos: [...visit.photos, photo] } : visit,
+        ),
+      );
       await sync();
+      return photo;
     },
     [sync],
   );
@@ -325,6 +337,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (photoId: string, uri: string) => {
       await deleteVisitPhoto(photoId);
       await removePhotoFile(uri);
+      setVisits((prev) =>
+        prev.map((visit) => ({
+          ...visit,
+          photos: visit.photos.filter((photo) => photo.id !== photoId),
+        })),
+      );
       await sync();
     },
     [sync],

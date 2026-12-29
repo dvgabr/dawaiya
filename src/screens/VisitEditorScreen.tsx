@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { Visit, VisitStatus } from '../domain/types';
+import type { Visit, VisitPhoto, VisitStatus } from '../domain/types';
 import { VISIT_STATUSES } from '../domain/types';
 import { dateKeyOf } from '../domain/time';
 import { formatDateKeyLabel, formatTimeParts, t } from '../i18n/strings';
@@ -21,6 +21,7 @@ import {
   SubHeader,
   TimePickerSheet,
 } from '../ui/components';
+import { PhotoViewer } from '../ui/PhotoViewer';
 import { VisitStatusChip } from '../ui/VisitsSection';
 import { palette, radius, space } from '../ui/theme';
 
@@ -51,8 +52,12 @@ export function VisitEditorScreen(props: {
   const [pickingTime, setPickingTime] = useState(false);
   const [pickingDate, setPickingDate] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [photos, setPhotos] = useState<VisitPhoto[]>(editing?.photos ?? []);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
-  const visitId = editing?.id ?? newId('visit');
+  // Keep one id for the lifetime of the screen so photos taken before the
+  // first save stay attached to the visit that gets saved.
+  const [visitId] = useState(() => editing?.id ?? newId('visit'));
 
   const save = async () => {
     const visit: Visit = {
@@ -80,19 +85,28 @@ export function VisitEditorScreen(props: {
         if (!permission.granted) return;
         const result = await ImagePicker.launchCameraAsync({ quality: 0.7 });
         if (!result.canceled && result.assets[0]) {
-          await app.addVisitPhoto(visitId, result.assets[0].uri);
+          const photo = await app.addVisitPhoto(visitId, result.assets[0].uri);
+          setPhotos((prev) => [...prev, photo]);
         }
       } else {
         const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!permission.granted) return;
         const result = await ImagePicker.launchImageLibraryAsync({ quality: 0.7 });
         if (!result.canceled && result.assets[0]) {
-          await app.addVisitPhoto(visitId, result.assets[0].uri);
+          const photo = await app.addVisitPhoto(visitId, result.assets[0].uri);
+          setPhotos((prev) => [...prev, photo]);
         }
       }
+    } catch {
+      Alert.alert(t(lang, 'photoFailed'));
     } finally {
       setBusy(false);
     }
+  };
+
+  const removePhoto = async (photo: VisitPhoto) => {
+    await app.removeVisitPhoto(photo.id, photo.uri);
+    setPhotos((prev) => prev.filter((item) => item.id !== photo.id));
   };
 
   const remove = () => {
@@ -108,8 +122,6 @@ export function VisitEditorScreen(props: {
       },
     ]);
   };
-
-  const photos = app.visits.find((visit) => visit.id === visitId)?.photos ?? editing?.photos ?? [];
 
   return (
     <View style={styles.screen}>
@@ -232,20 +244,33 @@ export function VisitEditorScreen(props: {
           <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
             {t(lang, 'photos')}
           </AppText>
-          <View style={[styles.thumbs, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            {photos.map((photo) => (
-              <View key={photo.id}>
-                <Image source={{ uri: photo.uri }} style={styles.thumb} />
-                <Pressable
-                  onPress={() => void app.removeVisitPhoto(photo.id, photo.uri)}
-                  style={styles.removePhoto}
-                  accessibilityRole="button"
-                >
-                  <Ionicons name="close" size={14} color={palette.white} />
-                </Pressable>
-              </View>
-            ))}
-          </View>
+          {photos.length > 0 ? (
+            <View style={[styles.thumbs, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              {photos.map((photo, index) => (
+                <View key={photo.id} style={styles.photoWrap}>
+                  <Pressable
+                    onPress={() => setViewerIndex(index)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(lang, 'previewPhoto')}
+                    style={({ pressed }) => [styles.thumbButton, pressed && { opacity: 0.8 }]}
+                  >
+                    <Image source={{ uri: photo.uri }} style={styles.thumb} />
+                    <View style={styles.previewBadge}>
+                      <Ionicons name="expand-outline" size={12} color={palette.white} />
+                    </View>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => void removePhoto(photo)}
+                    style={styles.removePhoto}
+                    accessibilityRole="button"
+                    hitSlop={6}
+                  >
+                    <Ionicons name="close" size={14} color={palette.white} />
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          ) : null}
           <View style={{ flexDirection: rtl ? 'row-reverse' : 'row', gap: space(2), marginTop: space(3) }}>
             <Button
               label={t(lang, 'fromCamera')}
@@ -300,6 +325,12 @@ export function VisitEditorScreen(props: {
         onClose={() => setPickingTime(false)}
         onPick={setTimeKey}
       />
+
+      <PhotoViewer
+        uris={photos.map((photo) => photo.uri)}
+        index={viewerIndex}
+        onClose={() => setViewerIndex(null)}
+      />
     </View>
   );
 }
@@ -325,18 +356,39 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  thumbs: { flexWrap: 'wrap', gap: space(2) },
-  thumb: { width: 72, height: 72, borderRadius: radius.control, backgroundColor: palette.surfaceSoft },
-  removePhoto: {
+  thumbs: { flexWrap: 'wrap', gap: space(3) },
+  photoWrap: { width: 84, height: 84 },
+  thumbButton: {
+    width: 84,
+    height: 84,
+    borderRadius: radius.control,
+    overflow: 'hidden',
+    backgroundColor: palette.surfaceSoft,
+  },
+  thumb: { width: '100%', height: '100%' },
+  previewBadge: {
     position: 'absolute',
-    top: -6,
-    right: -6,
+    bottom: space(1.5),
+    right: space(1.5),
     width: 22,
     height: 22,
     borderRadius: 11,
+    backgroundColor: 'rgba(8,12,22,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  removePhoto: {
+    position: 'absolute',
+    top: -7,
+    right: -7,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     backgroundColor: palette.danger,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: palette.surface,
   },
   footer: {
     position: 'absolute',
