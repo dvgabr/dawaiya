@@ -59,9 +59,9 @@ describe('planNotifications', () => {
 
   it('plans only the doses still ahead of now', () => {
     const plan = planNotifications({ occurrences, log: [], now });
-    expect(plan).toHaveLength(1);
+    // The 08:00 dose is long gone; 20:00 keeps its reminder and its follow-up.
+    expect(plan.map((item) => item.kind)).toEqual(['dose', 'followup']);
     expect(plan[0].fireAt.getTime()).toBe(at('2026-12-20', '20:00').getTime());
-    expect(plan[0].kind).toBe('dose');
   });
 
   it('skips a dose that is already recorded', () => {
@@ -91,7 +91,7 @@ describe('planNotifications', () => {
       log: [entryFor(occurrences[0], 'snoozed', at('2026-12-20', '11:00'))],
       now,
     });
-    expect(plan.map((item) => item.kind)).toEqual(['dose']);
+    expect(plan.map((item) => item.kind)).toEqual(['dose', 'followup']);
   });
 
   it('fills exactly the notification budget the platform allows', () => {
@@ -106,7 +106,8 @@ describe('planNotifications', () => {
 
   it('reports how far ahead the plan actually reaches', () => {
     const plan = planNotifications({ occurrences, log: [], now });
-    expect(coverageEnd(plan)?.getTime()).toBe(at('2026-12-20', '20:00').getTime());
+    // The last slot is the follow-up that trails the last dose by half an hour.
+    expect(coverageEnd(plan)?.getTime()).toBe(at('2026-12-20', '20:30').getTime());
     expect(coverageEnd([])).toBeNull();
   });
 
@@ -119,7 +120,51 @@ describe('planNotifications', () => {
     const many = days.map((key) => occurrencesForDay([med], key)).flat();
     const plan = planNotifications({ occurrences: many, log: [], now });
     expect(plan).toHaveLength(64);
-    // 64 slots of a twice-daily schedule covers 32 days, far past the old 7.
-    expect(coverageEnd(plan)!.getTime()).toBeGreaterThan(at('2027-01-15', '00:00').getTime());
+    // Every dose now takes two slots (the reminder and its follow-up), so 64
+    // slots of a twice-daily schedule still covers 16 days.
+    expect(coverageEnd(plan)!.getTime()).toBeGreaterThan(at('2027-01-03', '00:00').getTime());
+  });
+});
+
+describe('follow-up reminders', () => {
+  const med = makeMed({ times: ['08:00'] });
+
+  function plan(dateKey: string, now: Date, log: DoseLogEntry[] = []) {
+    return planNotifications({ occurrences: occurrencesForDay([med], dateKey), log, now });
+  }
+
+  it('trails the dose by half an hour', () => {
+    const result = plan('2026-12-20', at('2026-12-20', '06:00'));
+    const followUp = result.find((item) => item.kind === 'followup');
+    expect(followUp?.fireAt.getTime()).toBe(at('2026-12-20', '08:30').getTime());
+  });
+
+  it('still arrives when the app was closed at the dose time', () => {
+    const result = plan('2026-12-20', at('2026-12-20', '08:10'));
+    expect(result).toHaveLength(1);
+    expect(result[0].kind).toBe('followup');
+    expect(result[0].fireAt.getTime()).toBe(at('2026-12-20', '08:30').getTime());
+  });
+
+  it('never repeats once the half hour has passed', () => {
+    expect(plan('2026-12-20', at('2026-12-20', '08:40'))).toHaveLength(0);
+    expect(plan('2026-12-20', at('2026-12-20', '12:00'))).toHaveLength(0);
+  });
+
+  it('stays quiet once the dose was recorded', () => {
+    const [occurrence] = occurrencesForDay([med], '2026-12-20');
+    const now = at('2026-12-20', '08:10');
+    expect(plan('2026-12-20', now, [entryFor(occurrence, 'taken')])).toHaveLength(0);
+    expect(plan('2026-12-20', now, [entryFor(occurrence, 'skipped')])).toHaveLength(0);
+  });
+
+  it('leaves a snoozed dose to its snooze reminder', () => {
+    const [occurrence] = occurrencesForDay([med], '2026-12-20');
+    const until = at('2026-12-20', '09:00');
+    const result = plan('2026-12-20', at('2026-12-20', '08:10'), [
+      entryFor(occurrence, 'snoozed', until),
+    ]);
+    expect(result).toHaveLength(1);
+    expect(result[0].kind).toBe('snooze');
   });
 });

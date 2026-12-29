@@ -34,14 +34,21 @@ function notificationContent(args: {
   const title =
     kind === 'snooze'
       ? t(lang, 'snoozeNotificationTitle', { med: occurrence.medName })
-      : t(lang, 'notificationTitle', { person: personName, med: occurrence.medName });
+      : kind === 'followup'
+        ? t(lang, 'followUpTitle', { person: personName })
+        : t(lang, 'notificationTitle', { person: personName, med: occurrence.medName });
 
   const doseText = occurrence.dose?.trim()
     ? occurrence.dose.trim()
     : formLabel(lang, occurrence.form);
   const food = foodTimingLabel(lang, foodTimingFor(occurrence.medicationId));
   const baseBody = t(lang, 'notificationBody', { dose: doseText, time });
-  const body = food ? `${baseBody} · ${food}` : baseBody;
+  const body =
+    kind === 'followup'
+      ? t(lang, 'followUpBody', { person: personName, med: occurrence.medName, time })
+      : food
+        ? `${baseBody} · ${food}`
+        : baseBody;
 
   return {
     title,

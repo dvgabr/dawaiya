@@ -121,7 +121,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const sync = useCallback(async (at: Date = new Date()) => {
     const today = dateKeyOf(at);
     const [entries, medsList, visitList] = await Promise.all([
-      listLogForRange(addDaysToKey(today, -31), addDaysToKey(today, 1)),
+      // 90 days back so the doctor report can cover three months.
+      listLogForRange(addDaysToKey(today, -91), addDaysToKey(today, 1)),
       listMedications(),
       listVisits(),
     ]);

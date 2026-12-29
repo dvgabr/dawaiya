@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,12 +10,14 @@ import {
   MetaLine,
   AppText,
   Avatar,
+  Button,
   Card,
   EmptyState,
   ProgressBar,
   SectionTitle,
 } from '../ui/components';
 import { useRtl } from '../ui/direction';
+import { DoctorReportSheet } from '../ui/DoctorReportSheet';
 import { palette, radius, space, tint } from '../ui/theme';
 
 const BUCKET_KEYS: Record<TimeBucket, 'bucketMorning' | 'bucketAfternoon' | 'bucketEvening' | 'bucketNight'> = {
@@ -33,6 +35,7 @@ export function AnalyticsScreen() {
   const app = useApp();
   const { lang, rtl } = app;
   const insets = useSafeAreaInsets();
+  const [reporting, setReporting] = useState(false);
 
   const report = buildAnalytics({
     people: app.people,
@@ -56,6 +59,16 @@ export function AnalyticsScreen() {
       <AppText variant="display" rtl={rtl}>
         {t(lang, 'analytics')}
       </AppText>
+
+      {report.hasHistory ? (
+        <Button
+          label={t(lang, 'doctorReport')}
+          icon="document-text-outline"
+          variant="tonal"
+          onPress={() => setReporting(true)}
+          style={{ marginTop: space(3) }}
+        />
+      ) : null}
 
       {!report.hasHistory ? (
         <EmptyState
@@ -204,6 +217,8 @@ export function AnalyticsScreen() {
           ))}
         </>
       )}
+
+      <DoctorReportSheet visible={reporting} onClose={() => setReporting(false)} />
     </ScrollView>
   );
 }

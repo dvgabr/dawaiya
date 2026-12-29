@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,7 +7,17 @@ import type { Person } from '../domain/types';
 import { adherenceStreak, buildAnalytics, type TimeBucket } from '../domain/analytics';
 import { formatDateKeyLabel, t } from '../i18n/strings';
 import { useApp } from '../state/AppState';
-import { AppText, Avatar, Card, EmptyState, IconButton, ProgressBar, SectionTitle } from '../ui/components';
+import {
+  AppText,
+  Avatar,
+  Button,
+  Card,
+  EmptyState,
+  IconButton,
+  ProgressBar,
+  SectionTitle,
+} from '../ui/components';
+import { DoctorReportSheet } from '../ui/DoctorReportSheet';
 import { palette, space } from '../ui/theme';
 
 const BUCKET_KEYS: Record<TimeBucket, 'bucketMorning' | 'bucketAfternoon' | 'bucketEvening' | 'bucketNight'> = {
@@ -21,6 +31,7 @@ export function PersonAnalyticsScreen(props: { person: Person; onBack: () => voi
   const app = useApp();
   const { lang, rtl } = app;
   const insets = useSafeAreaInsets();
+  const [reporting, setReporting] = useState(false);
 
   const report = buildAnalytics({
     people: [props.person],
@@ -55,6 +66,16 @@ export function PersonAnalyticsScreen(props: { person: Person; onBack: () => voi
             {t(lang, 'personAnalytics', { name: props.person.name })}
           </AppText>
         </View>
+
+        {report.hasHistory ? (
+          <Button
+            label={t(lang, 'doctorReport')}
+            icon="document-text-outline"
+            variant="tonal"
+            onPress={() => setReporting(true)}
+            style={{ marginBottom: space(5) }}
+          />
+        ) : null}
 
         {!report.hasHistory ? (
           <EmptyState
@@ -165,6 +186,12 @@ export function PersonAnalyticsScreen(props: { person: Person; onBack: () => voi
           </>
         )}
       </ScrollView>
+
+      <DoctorReportSheet
+        visible={reporting}
+        onClose={() => setReporting(false)}
+        personId={props.person.id}
+      />
     </View>
   );
 }

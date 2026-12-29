@@ -4,8 +4,14 @@ import { MAX_SCHEDULED_NOTIFICATIONS, logIndex } from './schedule';
 export interface PlannedNotification {
   occurrence: Occurrence;
   fireAt: Date;
-  kind: 'dose' | 'snooze';
+  kind: 'dose' | 'snooze' | 'followup';
 }
+
+/**
+ * How long after a dose went unrecorded the app sends one more nudge. It is a
+ * second notification, not a replacement: the reminder still arrives on time.
+ */
+export const FOLLOW_UP_MINUTES = 30;
 
 /**
  * Everything the app should have pending right now: doses with no recorded
@@ -28,6 +34,12 @@ export function planNotifications(args: {
     if (!entry) {
       if (scheduled.getTime() > now.getTime()) {
         planned.push({ occurrence, fireAt: scheduled, kind: 'dose' });
+      }
+      // One nudge only: the plan is rebuilt from the log every time, and a
+      // follow-up that already fired is in the past, so it is never repeated.
+      const followUp = new Date(scheduled.getTime() + FOLLOW_UP_MINUTES * 60_000);
+      if (followUp.getTime() > now.getTime()) {
+        planned.push({ occurrence, fireAt: followUp, kind: 'followup' });
       }
       continue;
     }

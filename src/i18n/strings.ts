@@ -211,6 +211,21 @@ const ar = {
   missedShort: 'فاتت',
   skippedShort: 'اتخطى',
   noMissesYet: 'مفيش جرعات فايتة',
+  doctorReport: 'تقرير للدكتور',
+  reportTitle: 'تقرير دوائي',
+  reportPeriod: 'الفترة',
+  reportRange: 'من {from} لـ{to}',
+  reportAdherence: 'الالتزام',
+  reportTaken: 'اتاخد',
+  reportMissed: 'فات',
+  reportSkipped: 'اتخطى',
+  reportMeds: 'الأدوية',
+  reportVisits: 'الكشوفات والمواعيد',
+  reportNoMeds: 'مفيش أدوية متسجلة.',
+  reportNoVisits: 'مفيش كشوفات في الفترة دي.',
+  reportFooter: 'من تطبيق دوايا',
+  reportShare: 'شارك التقرير',
+  last90: 'آخر 90 يوم',
 
   doseActions: 'إجراءات الجرعة',
   remainingToday: 'جرعة فاضلة النهاردة',
@@ -218,6 +233,8 @@ const ar = {
   noStockTracking: 'مش متتبع',
   graceHint: 'لو الجرعة عدّت المدة دي من غير تسجيل، بنحسبها فاتت.',
   windowHint: 'التطبيق بيستخدم كل سعة الإشعارات المسموحة (64)، وبيجدّدها كل مرة يفتح أو تسجل جرعة.',
+  followUpTitle: 'لسه ما اتخدتش · {person}',
+  followUpBody: 'جرعة {med} الساعة {time} لسه ما اتخدتش. خد إجراء من الأزرار تحت.',
 } as const;
 
 export type StringKey = keyof typeof ar;
@@ -432,6 +449,21 @@ const en: Record<StringKey, string> = {
   missedShort: 'Missed',
   skippedShort: 'Skipped',
   noMissesYet: 'No missed doses',
+  doctorReport: 'Report for the doctor',
+  reportTitle: 'Medicine report',
+  reportPeriod: 'Period',
+  reportRange: '{from} to {to}',
+  reportAdherence: 'Adherence',
+  reportTaken: 'Taken',
+  reportMissed: 'Missed',
+  reportSkipped: 'Skipped',
+  reportMeds: 'Medicines',
+  reportVisits: 'Visits and appointments',
+  reportNoMeds: 'No medicines recorded.',
+  reportNoVisits: 'No visits in this period.',
+  reportFooter: 'From the Dawaiya app',
+  reportShare: 'Share the report',
+  last90: 'Last 90 days',
 
   doseActions: 'Dose actions',
   remainingToday: 'doses left today',
@@ -439,6 +471,8 @@ const en: Record<StringKey, string> = {
   noStockTracking: 'Not tracked',
   graceHint: 'A dose not recorded within this window counts as missed.',
   windowHint: 'The app fills the whole notification budget (64) and refreshes it on every open and every recorded dose.',
+  followUpTitle: 'Still not taken · {person}',
+  followUpBody: '{med} at {time} has not been recorded yet. Use the buttons below.',
 };
 
 const dictionaries: Record<Lang, Record<StringKey, string>> = { ar, en };
