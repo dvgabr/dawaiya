@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { Person } from '../domain/types';
 import { isLowStock, medEndDateKey, normalizeTimes } from '../domain/schedule';
-import { formLabel, formatTimeLabel, t } from '../i18n/strings';
+import { daysCountLabel, dosesStockLabel, formLabel, formatTimeLabel, t } from '../i18n/strings';
 import { useApp } from '../state/AppState';
 import { AppText, Button, Card, EmptyState, SectionLabel } from '../ui/components';
 import { palette, radius, space } from '../ui/theme';
@@ -77,13 +77,16 @@ export function PersonScreen(props: {
                       {med.name}
                     </AppText>
                     <AppText variant="small" color={palette.muted} rtl={rtl}>
-                      {[med.dose, formLabel(lang, med.form)].filter(Boolean).join(' · ')}
+                      {[med.dose, formLabel(lang, med.form)]
+                        .filter(Boolean)
+                        .filter((part, index, all) => all.indexOf(part) === index)
+                        .join(' · ')}
                     </AppText>
                   </View>
                   {isLowStock(med) ? (
                     <View style={styles.badge}>
                       <AppText variant="tiny" color={palette.warn}>
-                        {t(lang, 'lowStock', { n: med.dosesLeft ?? 0 })}
+                        {dosesStockLabel(lang, med.dosesLeft ?? 0)}
                       </AppText>
                     </View>
                   ) : null}
@@ -106,9 +109,11 @@ export function PersonScreen(props: {
                   style={{ marginTop: space(2) }}
                 >
                   {end
-                    ? `${t(lang, 'duration')}: ${t(lang, 'forDays', { n: med.durationDays ?? 0 })}`
+                    ? `${t(lang, 'duration')}: ${daysCountLabel(lang, med.durationDays ?? 0)}`
                     : t(lang, 'ongoing')}
-                  {med.dosesLeft !== null ? ` · ${t(lang, 'stockCount', { n: med.dosesLeft })}` : ''}
+                  {med.dosesLeft !== null && !isLowStock(med)
+                    ? ` · ${dosesStockLabel(lang, med.dosesLeft)}`
+                    : ''}
                 </AppText>
               </Card>
             </Pressable>

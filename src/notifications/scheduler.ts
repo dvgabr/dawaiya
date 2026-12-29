@@ -1,58 +1,12 @@
 import * as Notifications from 'expo-notifications';
 
-import type { AppSettings, DoseLogEntry, Occurrence, Person } from '../domain/types';
-import {
-  MAX_SCHEDULED_NOTIFICATIONS,
-  logIndex,
-  occurrenceKey,
-  upcomingOccurrences,
-} from '../domain/schedule';
+import type { AppSettings, Occurrence, Person } from '../domain/types';
+import { MAX_SCHEDULED_NOTIFICATIONS, occurrenceKey, upcomingOccurrences } from '../domain/schedule';
+import { coverageEnd, planNotifications, type PlannedNotification } from '../domain/notifyPlan';
 import { addDaysToKey, dateKeyOf } from '../domain/time';
 import { formLabel, formatTimeLabel, t } from '../i18n/strings';
 import { listLogForRange, listMedications, listPeople } from '../db/db';
 import { DOSE_CATEGORY_ID, DOSE_CHANNEL_ID } from './setup';
-
-export interface PlannedNotification {
-  occurrence: Occurrence;
-  fireAt: Date;
-  kind: 'dose' | 'snooze';
-}
-
-/**
- * Everything the app should have pending right now: doses with no recorded
- * action, plus doses whose snooze has not expired yet.
- */
-export function planNotifications(args: {
-  occurrences: readonly Occurrence[];
-  log: readonly DoseLogEntry[];
-  now: Date;
-  limit?: number;
-}): PlannedNotification[] {
-  const { occurrences, log, now } = args;
-  const limit = args.limit ?? MAX_SCHEDULED_NOTIFICATIONS;
-  const index = logIndex(log);
-  const planned: PlannedNotification[] = [];
-
-  for (const occurrence of occurrences) {
-    const entry = index.get(occurrence.key);
-    const scheduled = new Date(occurrence.scheduledAt);
-    if (!entry) {
-      if (scheduled.getTime() > now.getTime()) {
-        planned.push({ occurrence, fireAt: scheduled, kind: 'dose' });
-      }
-      continue;
-    }
-    if (entry.status === 'snoozed' && entry.snoozeUntil) {
-      const until = new Date(entry.snoozeUntil);
-      if (until.getTime() > now.getTime() + 5_000) {
-        planned.push({ occurrence, fireAt: until, kind: 'snooze' });
-      }
-    }
-  }
-
-  planned.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
-  return planned.slice(0, Math.max(0, limit));
-}
 
 function notificationContent(args: {
   plan: PlannedNotification;
@@ -130,17 +84,23 @@ export async function scheduleFromPlan(args: {
  * Rebuilds every pending reminder from the database. The dose log is the only
  * source of truth, so this is idempotent and safe to run on every foreground.
  */
+export interface RefreshResult {
+  scheduled: number;
+  coverage: Date | null;
+}
+
 export async function refreshScheduledNotifications(
   settings: AppSettings,
   now: Date = new Date(),
-): Promise<number> {
+): Promise<RefreshResult> {
   const [people, meds] = await Promise.all([listPeople(), listMedications()]);
   const todayKey = dateKeyOf(now);
   const log = await listLogForRange(todayKey, addDaysToKey(todayKey, settings.windowDays + 1));
   const occurrences = upcomingOccurrences(meds, now, settings.windowDays, MAX_SCHEDULED_NOTIFICATIONS);
   const plan = planNotifications({ occurrences, log, now });
   await Notifications.cancelAllScheduledNotificationsAsync();
-  return scheduleFromPlan({ plan, people, settings });
+  const scheduled = await scheduleFromPlan({ plan, people, settings });
+  return { scheduled, coverage: coverageEnd(plan) };
 }
 
 export async function scheduleSnoozeReminder(args: {

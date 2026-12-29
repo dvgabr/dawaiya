@@ -59,6 +59,7 @@ interface AppContextValue {
   dayKey: string;
   permission: Notifications.NotificationPermissionsStatus | null;
   scheduledCount: number;
+  coverage: string | null;
   sync: () => Promise<void>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   markDose: (occurrence: Occurrence, status: DoseStatus) => Promise<void>;
@@ -90,6 +91,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     null,
   );
   const [scheduledCount, setScheduledCount] = useState(0);
+  const [coverage, setCoverage] = useState<string | null>(null);
 
   const settingsRef = useRef(settings);
 
@@ -107,10 +109,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setMeds(medsList);
     setNow(at);
     try {
-      const count = await refreshScheduledNotifications(settingsRef.current, at);
-      setScheduledCount(count);
+      const result = await refreshScheduledNotifications(settingsRef.current, at);
+      setScheduledCount(result.scheduled);
+      setCoverage(result.coverage ? result.coverage.toISOString() : null);
     } catch {
       setScheduledCount(0);
+      setCoverage(null);
     }
   }, []);
 
@@ -195,6 +199,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const markDose = useCallback(
     async (occurrence: Occurrence, status: DoseStatus) => {
       const at = new Date();
+      // A dose that has not arrived yet cannot be taken or skipped: doing that
+      // would spend stock for a dose that never happened.
+      if (new Date(occurrence.scheduledAt).getTime() > at.getTime() + 60_000) return;
       const snoozeUntil =
         status === 'snoozed' ? snoozeUntilFrom(at, settingsRef.current.snoozeMinutes) : null;
       await recordDoseAction({ occurrence, status, source: 'app', now: at, snoozeUntil });
@@ -254,9 +261,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const rebuildReminders = useCallback(async () => {
-    const count = await refreshScheduledNotifications(settingsRef.current);
-    setScheduledCount(count);
-    return count;
+    const result = await refreshScheduledNotifications(settingsRef.current);
+    setScheduledCount(result.scheduled);
+    setCoverage(result.coverage ? result.coverage.toISOString() : null);
+    return result.scheduled;
   }, []);
 
   useEffect(() => {
@@ -278,6 +286,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       dayKey: dateKeyOf(now),
       permission,
       scheduledCount,
+      coverage,
       sync,
       updateSettings,
       markDose,
@@ -298,6 +307,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       now,
       permission,
       scheduledCount,
+      coverage,
       sync,
       updateSettings,
       markDose,

@@ -45,8 +45,13 @@ export function Card(props: {
   accent?: string;
 }) {
   return (
-    <View style={[styles.card, props.style]}>
-      {props.accent ? <View style={[styles.accent, { backgroundColor: props.accent }]} /> : null}
+    <View
+      style={[
+        styles.card,
+        props.accent ? { borderStartWidth: 6, borderStartColor: props.accent } : null,
+        props.style,
+      ]}
+    >
       <View style={styles.cardInner}>{props.children}</View>
     </View>
   );
@@ -450,7 +455,6 @@ const styles = StyleSheet.create({
     borderColor: palette.line,
   },
   cardInner: { padding: space(4) },
-  accent: { height: 6, width: '100%' },
   button: {
     borderRadius: radius.md,
     borderWidth: 1,

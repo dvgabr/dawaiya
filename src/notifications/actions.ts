@@ -49,7 +49,7 @@ export async function applyDoseAction(args: {
 
   await recordDoseAction({ occurrence, status, source, now, snoozeUntil });
 
-  const scheduled = await refreshScheduledNotifications(settings, now);
+  const refreshed = await refreshScheduledNotifications(settings, now);
 
   if (status === 'snoozed' && snoozeUntil) {
     // refreshScheduledNotifications already re-creates the snooze alarm from the
@@ -57,7 +57,7 @@ export async function applyDoseAction(args: {
     void scheduleSnoozeReminder;
   }
 
-  return { handled: true, status, occurrence, scheduled };
+  return { handled: true, status, occurrence, scheduled: refreshed.scheduled };
 }
 
 /** Undo from the app: removes the row and re-plans the reminders. */
@@ -68,7 +68,8 @@ export async function undoDoseAction(args: {
 }): Promise<number> {
   const now = args.now ?? new Date();
   await clearDoseAction(args.occurrence);
-  return refreshScheduledNotifications(args.settings, now);
+  const refreshed = await refreshScheduledNotifications(args.settings, now);
+  return refreshed.scheduled;
 }
 
 export async function personForOccurrence(personId: string) {

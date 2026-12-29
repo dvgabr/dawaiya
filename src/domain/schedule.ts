@@ -12,9 +12,9 @@ import { addDaysToKey, combineDateTime, dateKeyOf, makeTimeKey, parseTimeKey } f
 
 export const DEFAULT_GRACE_MINUTES = 60;
 export const DEFAULT_SNOOZE_MINUTES = 15;
-export const DEFAULT_WINDOW_DAYS = 7;
-/** iOS keeps at most 64 pending local notifications; stay under it. */
-export const MAX_SCHEDULED_NOTIFICATIONS = 56;
+export const DEFAULT_WINDOW_DAYS = 30;
+/** iOS keeps at most 64 pending local notifications, so we fill that budget. */
+export const MAX_SCHEDULED_NOTIFICATIONS = 64;
 /** Tolerated drift so a dose that is due "right now" is still scheduled. */
 const PAST_TOLERANCE_MS = 30_000;
 
@@ -223,6 +223,11 @@ export function nextDose(plan: readonly PersonDay[], now: Date): DoseItem | null
     }
   }
   return best;
+}
+
+/** A dose in the future cannot be acted on yet (it would spend stock early). */
+export function canActOnDose(status: DisplayStatus): boolean {
+  return status !== 'upcoming';
 }
 
 export function isLowStock(med: Medication, threshold: number = 5): boolean {

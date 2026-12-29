@@ -143,7 +143,7 @@ export function MedicationScreen(props: {
         {times.map((time, index) => (
           <View
             key={`${time}-${index}`}
-            style={[styles.timeRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+            style={[styles.timeGroup, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
           >
             <Pressable
               onPress={() => setPickerFor(index)}
@@ -152,13 +152,16 @@ export function MedicationScreen(props: {
             >
               <AppText variant="strong">{formatTimeLabel(time, lang)}</AppText>
             </Pressable>
-            <Button
-              label={t(lang, 'removeTime')}
+            <Pressable
               onPress={() => setTimes((current) => current.filter((_, i) => i !== index))}
-              variant="ghost"
-              compact
-              style={{ flex: 1 }}
-            />
+              accessibilityRole="button"
+              accessibilityLabel={t(lang, 'removeTime')}
+              style={[styles.removeTime, { borderColor: palette.line }]}
+            >
+              <AppText variant="h2" color={palette.muted}>
+                ×
+              </AppText>
+            </Pressable>
           </View>
         ))}
         <Button
@@ -170,26 +173,30 @@ export function MedicationScreen(props: {
       </View>
 
       <SectionLabel rtl={rtl}>{t(lang, 'startDate')}</SectionLabel>
-      <View style={[styles.dateRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-        <Button
-          label="-"
+      <View style={[styles.dateGroup, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+        <Pressable
           onPress={() => setStartDate((key) => addDaysToKey(key, -1))}
-          variant="ghost"
-          compact
-          style={{ width: 56 }}
-        />
-        <View style={styles.dateLabel}>
+          accessibilityRole="button"
+          style={styles.dateStep}
+        >
+          <AppText variant="h2" color={palette.inkSoft}>
+            −
+          </AppText>
+        </Pressable>
+        <View style={[styles.dateLabel, { borderColor: palette.line }]}>
           <AppText variant="strong" rtl={rtl}>
             {formatMonthYear(startDate, lang)}
           </AppText>
         </View>
-        <Button
-          label="+"
+        <Pressable
           onPress={() => setStartDate((key) => addDaysToKey(key, 1))}
-          variant="ghost"
-          compact
-          style={{ width: 56 }}
-        />
+          accessibilityRole="button"
+          style={styles.dateStep}
+        >
+          <AppText variant="h2" color={palette.inkSoft}>
+            +
+          </AppText>
+        </Pressable>
       </View>
 
       <SectionLabel rtl={rtl}>{t(lang, 'duration')}</SectionLabel>
@@ -287,26 +294,38 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipActive: { backgroundColor: palette.primary },
-  timeRow: { alignItems: 'center', gap: space(2) },
-  timeButton: {
-    minWidth: 120,
-    minHeight: 48,
-    borderRadius: radius.md,
+  timeGroup: {
+    alignItems: 'stretch',
     borderWidth: 1,
     borderColor: palette.line,
+    borderRadius: radius.md,
     backgroundColor: '#FCFBF8',
+    overflow: 'hidden',
+  },
+  timeButton: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
+  removeTime: {
+    width: 52,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
   },
-  dateRow: { alignItems: 'center', gap: space(2) },
+  dateGroup: {
+    alignItems: 'stretch',
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderRadius: radius.md,
+    backgroundColor: '#FCFBF8',
+    overflow: 'hidden',
+  },
+  dateStep: { width: 60, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
   dateLabel: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: palette.line,
-    backgroundColor: '#FCFBF8',
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
   },
 });

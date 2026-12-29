@@ -2,10 +2,16 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { buildPersonDay } from '../domain/schedule';
-import { t } from '../i18n/strings';
+import {
+  medsCountLabel,
+  missedCountLabel,
+  peopleCountLabel,
+  progressLabel,
+  t,
+} from '../i18n/strings';
 import { useApp } from '../state/AppState';
 import { AppText, Button, Card, EmptyState } from '../ui/components';
-import { palette, space } from '../ui/theme';
+import { palette, radius, space } from '../ui/theme';
 
 export function PeopleScreen(props: {
   onOpenPerson: (personId: string) => void;
@@ -20,8 +26,8 @@ export function PeopleScreen(props: {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.header}>
-        <AppText variant="display" rtl={rtl}>
+      <View style={[styles.header, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+        <AppText variant="display" rtl={rtl} style={{ flex: 1 }}>
           {t(lang, 'people')}
         </AppText>
         <Button
@@ -29,7 +35,6 @@ export function PeopleScreen(props: {
           onPress={props.onAddPerson}
           variant="soft"
           compact
-          style={{ marginTop: space(3), alignSelf: rtl ? 'flex-end' : 'flex-start' }}
         />
       </View>
 
@@ -52,6 +57,9 @@ export function PeopleScreen(props: {
             graceMinutes: app.settings.graceMinutes,
           });
           const medCount = app.meds.filter((med) => med.personId === person.id).length;
+          const done = day.counts.taken + day.counts.skipped;
+          const ratio = day.counts.total === 0 ? 0 : done / day.counts.total;
+
           return (
             <Pressable
               key={person.id}
@@ -60,42 +68,59 @@ export function PeopleScreen(props: {
             >
               <Card accent={person.color} style={{ marginBottom: space(3) }}>
                 <View style={[styles.row, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                  <View style={[styles.dot, { backgroundColor: person.color }]} />
                   <View style={{ flex: 1 }}>
                     <AppText variant="title" rtl={rtl}>
                       {person.name}
                     </AppText>
                     <AppText variant="small" color={palette.muted} rtl={rtl}>
-                      {`${medCount} ${t(lang, 'medications')}`}
+                      {medsCountLabel(lang, medCount)}
                     </AppText>
                   </View>
                   <View style={{ alignItems: rtl ? 'flex-start' : 'flex-end' }}>
                     <AppText variant="strong" rtl={rtl}>
-                      {t(lang, 'ofTotal', {
-                        done: day.counts.taken + day.counts.skipped,
-                        total: day.counts.total,
-                      })}
+                      {progressLabel(lang, day.counts.remaining, day.counts.total)}
                     </AppText>
                     {day.counts.missed > 0 ? (
                       <AppText variant="tiny" color={palette.danger} rtl={rtl}>
-                        {t(lang, 'missed')}
+                        {missedCountLabel(lang, day.counts.missed)}
                       </AppText>
                     ) : null}
                   </View>
+                </View>
+                <View style={[styles.track, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  <View
+                    style={[
+                      styles.fill,
+                      { width: `${Math.round(ratio * 100)}%`, backgroundColor: person.color },
+                    ]}
+                  />
                 </View>
               </Card>
             </Pressable>
           );
         })
       )}
+
+      {app.people.length > 0 ? (
+        <AppText variant="tiny" color={palette.muted} rtl={rtl} style={styles.footer}>
+          {`${peopleCountLabel(lang, app.people.length)} · ${medsCountLabel(lang, app.meds.length)}`}
+        </AppText>
+      ) : null}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
-  content: { padding: space(4), paddingBottom: space(10) },
-  header: { marginBottom: space(4), marginTop: space(2) },
-  row: { alignItems: 'center', gap: space(3) },
-  dot: { width: 14, height: 14, borderRadius: 7 },
+  content: { padding: space(4), paddingBottom: space(10), paddingTop: space(2) },
+  header: { alignItems: 'center', marginBottom: space(4) },
+  row: { alignItems: 'center', gap: space(3), marginBottom: space(3) },
+  track: {
+    height: 6,
+    borderRadius: radius.pill,
+    backgroundColor: palette.softNeutral,
+    overflow: 'hidden',
+  },
+  fill: { height: 6, borderRadius: radius.pill },
+  footer: { textAlign: 'center', marginTop: space(2) },
 });

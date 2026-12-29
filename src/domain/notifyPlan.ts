@@ -1,0 +1,53 @@
+import type { DoseLogEntry, Occurrence } from './types';
+import { MAX_SCHEDULED_NOTIFICATIONS, logIndex } from './schedule';
+
+export interface PlannedNotification {
+  occurrence: Occurrence;
+  fireAt: Date;
+  kind: 'dose' | 'snooze';
+}
+
+/**
+ * Everything the app should have pending right now: doses with no recorded
+ * action, plus doses whose snooze has not expired yet, oldest first.
+ */
+export function planNotifications(args: {
+  occurrences: readonly Occurrence[];
+  log: readonly DoseLogEntry[];
+  now: Date;
+  limit?: number;
+}): PlannedNotification[] {
+  const { occurrences, log, now } = args;
+  const limit = args.limit ?? MAX_SCHEDULED_NOTIFICATIONS;
+  const index = logIndex(log);
+  const planned: PlannedNotification[] = [];
+
+  for (const occurrence of occurrences) {
+    const entry = index.get(occurrence.key);
+    const scheduled = new Date(occurrence.scheduledAt);
+    if (!entry) {
+      if (scheduled.getTime() > now.getTime()) {
+        planned.push({ occurrence, fireAt: scheduled, kind: 'dose' });
+      }
+      continue;
+    }
+    if (entry.status === 'snoozed' && entry.snoozeUntil) {
+      const until = new Date(entry.snoozeUntil);
+      if (until.getTime() > now.getTime() + 5_000) {
+        planned.push({ occurrence, fireAt: until, kind: 'snooze' });
+      }
+    }
+  }
+
+  planned.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
+  return planned.slice(0, Math.max(0, limit));
+}
+
+/** The last instant the current plan actually covers, or null when empty. */
+export function coverageEnd(plan: readonly PlannedNotification[]): Date | null {
+  if (plan.length === 0) return null;
+  return plan.reduce<Date>(
+    (latest, item) => (item.fireAt.getTime() > latest.getTime() ? item.fireAt : latest),
+    plan[0].fireAt,
+  );
+}

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Alert, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
-import { t } from '../i18n/strings';
+import { formatMonthYear, formatTimeFromDate, t } from '../i18n/strings';
+import { dateKeyOf } from '../domain/time';
 import { permissionLabelKey } from '../notifications/setup';
 import { sendTestNotification } from '../notifications/scheduler';
 import { useApp } from '../state/AppState';
@@ -80,7 +81,17 @@ export function SettingsScreen() {
           {permissionText}
         </AppText>
         <AppText variant="small" color={palette.muted} rtl={rtl} style={{ marginTop: space(2) }}>
-          {`${t(lang, 'refreshSchedule')}: ${app.scheduledCount}`}
+          {app.coverage
+            ? t(lang, 'coverageLabel', {
+                date: `${formatMonthYear(dateKeyOf(new Date(app.coverage)), lang)} · ${formatTimeFromDate(
+                  new Date(app.coverage),
+                  lang,
+                )}`,
+              })
+            : t(lang, 'coverageNone')}
+        </AppText>
+        <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ marginTop: space(1) }}>
+          {t(lang, 'scheduledNow', { n: app.scheduledCount })}
         </AppText>
         <View style={{ gap: space(2), marginTop: space(4) }}>
           {app.permission && !app.permission.granted ? (

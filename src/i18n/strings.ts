@@ -122,9 +122,17 @@ const ar = {
   formCream: 'كريم',
   formOther: 'تاني',
   stockCount: 'الباقي {n}',
+  progressLeft: 'فاضل {n} من {total}',
+  nextAt: 'الجاي {time}',
+  nothingLeft: 'مفيش حاجة فاضلة النهاردة',
+  moreActions: 'إجراءات تانية',
+  futureDose: 'لسه معاده',
+  coverageLabel: 'التذكيرات محضّرة لحد {date}',
+  coverageNone: 'مفيش تذكيرات محضّرة',
+  scheduledNow: 'المجدول دلوقتي: {n}',
   noStockTracking: 'مش متتبع',
   graceHint: 'لو الجرعة عدّت المدة دي من غير تسجيل، بنحسبها فاتت.',
-  windowHint: 'التطبيق بيجدول تذكيرات للنافذة دي، وبيجددها كل مرة تفتحه.',
+  windowHint: 'التطبيق بيستخدم كل سعة الإشعارات المسموحة (64)، وبيجدّدها كل مرة يفتح أو تسجل جرعة.',
 } as const;
 
 export type StringKey = keyof typeof ar;
@@ -250,9 +258,17 @@ const en: Record<StringKey, string> = {
   formCream: 'Cream',
   formOther: 'Other',
   stockCount: '{n} left',
+  progressLeft: '{n} of {total} left',
+  nextAt: 'Next {time}',
+  nothingLeft: 'Nothing left today',
+  moreActions: 'More actions',
+  futureDose: 'Not yet',
+  coverageLabel: 'Reminders prepared until {date}',
+  coverageNone: 'No reminders prepared',
+  scheduledNow: 'Scheduled now: {n}',
   noStockTracking: 'Not tracked',
   graceHint: 'A dose not recorded within this window counts as missed.',
-  windowHint: 'The app schedules reminders for this window and refreshes them each time it opens.',
+  windowHint: 'The app fills the whole notification budget (64) and refreshes it on every open and every recorded dose.',
 };
 
 const dictionaries: Record<Lang, Record<StringKey, string>> = { ar, en };
@@ -321,19 +337,26 @@ const MONTHS: Record<Lang, string[]> = {
 export function formatTimeLabel(timeKey: string, lang: Lang): string {
   const parsed = parseTimeKey(timeKey);
   if (!parsed) return timeKey;
-  const isPm = parsed.hour >= 12;
-  const hour12 = parsed.hour % 12 === 0 ? 12 : parsed.hour % 12;
-  const minute = parsed.minute < 10 ? `0${parsed.minute}` : String(parsed.minute);
-  if (lang === 'ar') return `${hour12}:${minute} ${isPm ? 'م' : 'ص'}`;
-  return `${hour12}:${minute} ${isPm ? 'PM' : 'AM'}`;
+  return formatClock(parsed.hour, parsed.minute, lang);
+}
+
+/**
+ * Arabic uses a plain 24-hour clock. A 12-hour clock needs the ص/م marker after
+ * the number, and bidi reorders that marker to the wrong side inside an RTL
+ * row, which is what made the times read backwards.
+ */
+export function formatClock(hour: number, minute: number, lang: Lang): string {
+  const mm = minute < 10 ? `0${minute}` : String(minute);
+  if (lang === 'ar') {
+    const hh = hour < 10 ? `0${hour}` : String(hour);
+    return `${hh}:${mm}`;
+  }
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${hour12}:${mm} ${hour >= 12 ? 'PM' : 'AM'}`;
 }
 
 export function formatTimeFromDate(date: Date, lang: Lang): string {
-  const hour = date.getHours();
-  const minute = date.getMinutes() < 10 ? `0${date.getMinutes()}` : String(date.getMinutes());
-  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
-  if (lang === 'ar') return `${hour12}:${minute} ${hour >= 12 ? 'م' : 'ص'}`;
-  return `${hour12}:${minute} ${hour >= 12 ? 'PM' : 'AM'}`;
+  return formatClock(date.getHours(), date.getMinutes(), lang);
 }
 
 export function formatDateKeyLabel(dateKey: string, lang: Lang): string {
@@ -350,4 +373,62 @@ export function formatMonthYear(dateKey: string, lang: Lang): string {
   const parsed = parseDateKey(dateKey);
   if (!parsed) return dateKey;
   return `${parsed.day} ${MONTHS[lang][parsed.month - 1] ?? ''} ${parsed.year}`;
+}
+
+/* ------------------------------------------------------- counts and plurals */
+
+/**
+ * Arabic counts need the right form, not just the number: دواء واحد، دواءان،
+ * 3 أدوية، 11 دواءً. English needs the singular at one.
+ */
+export function medsCountLabel(lang: Lang, count: number): string {
+  if (lang === 'en') {
+    if (count === 0) return 'No medicines';
+    return count === 1 ? '1 medicine' : `${count} medicines`;
+  }
+  if (count === 0) return 'مفيش أدوية';
+  if (count === 1) return 'دواء واحد';
+  if (count === 2) return 'دواءان';
+  if (count <= 10) return `${count} أدوية`;
+  return `${count} دواءً`;
+}
+
+export function peopleCountLabel(lang: Lang, count: number): string {
+  if (lang === 'en') return count === 1 ? '1 person' : `${count} people`;
+  if (count === 1) return 'شخص واحد';
+  if (count === 2) return 'شخصين';
+  if (count <= 10) return `${count} أشخاص`;
+  return `${count} شخص`;
+}
+
+export function dosesStockLabel(lang: Lang, count: number): string {
+  if (lang === 'en') {
+    if (count === 0) return 'None left';
+    return count === 1 ? '1 dose left' : `${count} doses left`;
+  }
+  if (count === 0) return 'مفيش جرعات فاضلة';
+  if (count === 1) return 'فاضلة جرعة واحدة';
+  if (count === 2) return 'فاضلتين';
+  if (count <= 10) return `فاضل ${count} جرعات`;
+  return `فاضل ${count} جرعة`;
+}
+
+export function missedCountLabel(lang: Lang, count: number): string {
+  if (lang === 'en') return count === 1 ? '1 missed' : `${count} missed`;
+  if (count === 1) return 'جرعة فاتت';
+  if (count === 2) return 'جرعتين فاتوا';
+  if (count <= 10) return `${count} جرعات فاتوا`;
+  return `${count} جرعة فاتت`;
+}
+
+export function daysCountLabel(lang: Lang, count: number): string {
+  if (lang === 'en') return count === 1 ? '1 day' : `${count} days`;
+  if (count === 1) return 'يوم واحد';
+  if (count === 2) return 'يومين';
+  if (count <= 10) return `${count} أيام`;
+  return `${count} يوم`;
+}
+
+export function progressLabel(lang: Lang, remaining: number, total: number): string {
+  return t(lang, 'progressLeft', { n: remaining, total });
 }
