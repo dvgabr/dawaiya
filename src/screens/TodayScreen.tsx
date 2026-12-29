@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import type { DoseItem, PersonDay } from '../domain/types';
 import { buildDayPlan, nextDose } from '../domain/schedule';
@@ -20,13 +21,13 @@ import {
   Card,
   EmptyState,
   PhoneLine,
-  ProgressBar,
+  ProgressRing,
   RoundCheck,
   StatusLabel,
   TimePill,
 } from '../ui/components';
 import { DoseActionsSheet } from '../ui/DoseActionsSheet';
-import { palette, radius, shadows, space, tint } from '../ui/theme';
+import { gradients, palette, radius, shadows, space, tint } from '../ui/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PersonPickerSheet } from '../ui/PersonPickerSheet';
 
@@ -86,7 +87,14 @@ export function TodayScreen(props: {
             }}
             style={({ pressed }) => [styles.addButton, { opacity: pressed ? 0.85 : 1 }]}
           >
-            <Ionicons name="add" size={28} color={palette.white} />
+            <LinearGradient
+              colors={gradients.primary}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.addButtonInner}
+            >
+              <Ionicons name="add" size={28} color={palette.white} />
+            </LinearGradient>
           </Pressable>
         </View>
 
@@ -100,7 +108,13 @@ export function TodayScreen(props: {
         ) : null}
 
         {total > 0 ? (
-          <View style={styles.hero}>
+          <View style={styles.heroShadow}>
+          <LinearGradient
+            colors={gradients.primary}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.hero}
+          >
             <View style={styles.heroOrbBig} pointerEvents="none" />
             <View style={styles.heroOrbSmall} pointerEvents="none" />
             <View style={[styles.heroTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
@@ -122,21 +136,21 @@ export function TodayScreen(props: {
                   </AppText>
                 </View>
               </View>
-              <View style={styles.heroBadge}>
-                <Ionicons
-                  name={remaining === 0 ? 'checkmark-done' : 'medkit'}
-                  size={22}
-                  color={palette.white}
-                />
-              </View>
-            </View>
-            <View style={{ marginTop: space(3) }}>
-              <ProgressBar
-                ratio={total === 0 ? 0 : done / total}
+              <ProgressRing
+                progress={total === 0 ? 0 : done / total}
+                size={86}
+                strokeWidth={8}
                 color={palette.white}
                 trackColor={tint(palette.white, 0.24)}
-                height={8}
-              />
+              >
+                <View style={styles.heroRingInner}>
+                  <Ionicons
+                    name={remaining === 0 ? 'checkmark-done' : 'medkit'}
+                    size={26}
+                    color={palette.white}
+                  />
+                </View>
+              </ProgressRing>
             </View>
             <View style={[styles.heroNext, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
               <View style={styles.heroNextIcon}>
@@ -148,7 +162,7 @@ export function TodayScreen(props: {
               </View>
               {next && nextParts ? (
                 <View style={{ flex: 1 }}>
-                  <AppText variant="tiny" color={tint(palette.white, 0.75)} rtl={rtl}>
+                  <AppText variant="tiny" color={tint(palette.white, 0.78)} rtl={rtl}>
                     {`${t(lang, 'nextDose')} · ${nextParts.clock} ${nextParts.period}`}
                   </AppText>
                   <AppText
@@ -161,11 +175,12 @@ export function TodayScreen(props: {
                   </AppText>
                 </View>
               ) : (
-                <AppText variant="caption" color={palette.white} rtl={rtl} style={{ flex: 1 }}>
+                <AppText variant="bodyStrong" color={palette.white} rtl={rtl} style={{ flex: 1 }}>
                   {t(lang, 'nothingLeft')}
                 </AppText>
               )}
             </View>
+          </LinearGradient>
           </View>
         ) : null}
 
@@ -475,10 +490,14 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: radius.control,
-    backgroundColor: palette.primary,
+    ...shadows.floating,
+  },
+  addButtonInner: {
+    flex: 1,
+    borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadows.floating,
+    overflow: 'hidden',
   },
   banner: {
     alignItems: 'center',
@@ -488,13 +507,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
     backgroundColor: palette.warnTint,
   },
-  hero: {
+  heroShadow: {
     marginTop: space(5),
-    padding: space(5.5),
     borderRadius: radius.card,
-    backgroundColor: palette.primary,
-    overflow: 'hidden',
     ...shadows.floating,
+  },
+  hero: {
+    padding: space(5),
+    borderRadius: radius.card,
+    overflow: 'hidden',
   },
   heroOrbBig: {
     position: 'absolute',
@@ -518,11 +539,7 @@ const styles = StyleSheet.create({
   heroCountRow: { alignItems: 'flex-end', gap: space(2), marginTop: space(1) },
   heroNumber: { fontSize: 54, lineHeight: 62 },
   heroTotal: { marginBottom: space(3) },
-  heroBadge: {
-    width: 46,
-    height: 46,
-    borderRadius: radius.small,
-    backgroundColor: tint(palette.white, 0.16),
+  heroRingInner: {
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -530,9 +547,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space(2.5),
     marginTop: space(4),
-    paddingTop: space(4),
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: tint(palette.white, 0.22),
+    padding: space(3),
+    borderRadius: radius.control,
+    backgroundColor: tint(palette.white, 0.14),
   },
   heroNextIcon: {
     width: 36,

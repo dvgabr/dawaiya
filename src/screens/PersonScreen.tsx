@@ -1,9 +1,10 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import type { Person } from '../domain/types';
-import { medEndDateKey, normalizeTimes } from '../domain/schedule';
+import { buildPersonDay, medEndDateKey, normalizeTimes } from '../domain/schedule';
 import { isLowStockAt } from '../domain/stock';
 import { nextAppointment } from '../domain/visits';
 import {
@@ -14,6 +15,7 @@ import {
   formatTimeParts,
   formLabel,
   medsCountLabel,
+  progressLabel,
   t,
 } from '../i18n/strings';
 import { useApp } from '../state/AppState';
@@ -25,6 +27,7 @@ import {
   EmptyState,
   IconButton,
   PhoneLine,
+  ProgressBar,
   SectionTitle,
   TimePill,
 } from '../ui/components';
@@ -50,6 +53,17 @@ export function PersonScreen(props: {
     app.visits.filter((visit) => visit.personId === props.person.id),
     app.now,
   );
+  const todayDay = buildPersonDay({
+    person: props.person,
+    meds: app.meds,
+    log: app.log,
+    dayKey: app.dayKey,
+    now: app.now,
+    graceMinutes: app.settings.graceMinutes,
+  });
+  const doneToday = todayDay.counts.taken + todayDay.counts.skipped;
+  const todayRatio =
+    todayDay.counts.total === 0 ? 0 : doneToday / todayDay.counts.total;
 
   return (
     <View style={styles.screen}>
@@ -79,17 +93,46 @@ export function PersonScreen(props: {
           />
         </View>
 
-        <View style={styles.profile}>
-          <View style={[styles.avatarHalo, { backgroundColor: tint(props.person.color, 0.12) }]}>
-            <Avatar name={props.person.name} color={props.person.color} size={80} />
+        <LinearGradient
+          colors={[tint(props.person.color, 0.22), tint(props.person.color, 0.04)]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.profileCard}
+        >
+          <View style={[styles.profileRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <View style={styles.avatarHalo}>
+              <Avatar name={props.person.name} color={props.person.color} size={68} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppText variant="title" rtl={rtl}>
+                {props.person.name}
+              </AppText>
+              <AppText variant="caption" color={palette.inkSoft} rtl={rtl}>
+                {medsCountLabel(lang, meds.length)}
+              </AppText>
+            </View>
           </View>
-          <AppText variant="title" rtl={rtl} style={{ marginTop: space(3) }}>
-            {props.person.name}
-          </AppText>
-          <AppText variant="caption" color={palette.muted} rtl={rtl}>
-            {medsCountLabel(lang, meds.length)}
-          </AppText>
-        </View>
+          {todayDay.counts.total > 0 ? (
+            <View style={{ marginTop: space(4) }}>
+              <View style={[styles.todayRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                <AppText variant="caption" color={palette.inkSoft} rtl={rtl} style={{ flex: 1 }}>
+                  {t(lang, 'todayTitle')}
+                </AppText>
+                <AppText variant="bodyStrong" rtl={rtl}>
+                  {progressLabel(lang, todayDay.counts.remaining, todayDay.counts.total)}
+                </AppText>
+              </View>
+              <View style={{ marginTop: space(2) }}>
+                <ProgressBar
+                  ratio={todayRatio}
+                  color={props.person.color}
+                  trackColor={tint(palette.white, 0.7)}
+                  height={7}
+                />
+              </View>
+            </View>
+          ) : null}
+        </LinearGradient>
 
         {appointment ? (
           <Card style={{ marginBottom: space(3), padding: space(4) }}>
@@ -238,14 +281,24 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
   content: { padding: space(5), paddingBottom: space(32) },
   topBar: { alignItems: 'center', gap: space(2) },
-  profile: { alignItems: 'center', marginTop: space(2), marginBottom: space(6) },
+  profileCard: {
+    marginTop: space(2),
+    marginBottom: space(5),
+    padding: space(5),
+    borderRadius: radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.line,
+  },
+  profileRow: { alignItems: 'center', gap: space(4) },
   avatarHalo: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: tint(palette.white, 0.6),
     alignItems: 'center',
     justifyContent: 'center',
   },
+  todayRow: { alignItems: 'center', gap: space(2) },
   appointmentIcon: {
     width: 44,
     height: 44,

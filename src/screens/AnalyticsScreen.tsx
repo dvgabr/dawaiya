@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { DayStats, PersonStats, TimeBucket } from '../domain/analytics';
@@ -14,12 +16,13 @@ import {
   Card,
   EmptyState,
   ProgressBar,
+  ProgressRing,
   SectionTitle,
   PageHeader,
 } from '../ui/components';
 import { useRtl } from '../ui/direction';
 import { DoctorReportSheet } from '../ui/DoctorReportSheet';
-import { palette, radius, space, tint } from '../ui/theme';
+import { gradients, palette, radius, shadows, space, tint } from '../ui/theme';
 
 const BUCKET_KEYS: Record<TimeBucket, 'bucketMorning' | 'bucketAfternoon' | 'bucketEvening' | 'bucketNight'> = {
   morning: 'bucketMorning',
@@ -77,25 +80,61 @@ export function AnalyticsScreen() {
         />
       ) : (
         <>
-          <Card style={{ marginTop: space(5), padding: space(5) }}>
-            <AppText variant="caption" color={palette.muted} rtl={rtl}>
-              {t(lang, 'last7')}
-            </AppText>
-            <View style={[styles.bigRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-              <AppText variant="display" style={styles.bigNumber}>
-                {percent(report.last7.adherence)}
-              </AppText>
-              <AppText variant="caption" color={palette.muted} rtl={rtl} style={styles.bigLabel}>
-                {t(lang, 'adherence')}
-              </AppText>
+          <View style={styles.heroShadow}>
+          <LinearGradient
+            colors={gradients.primary}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.heroCard}
+          >
+            <View style={styles.heroOrb} pointerEvents="none" />
+            <View style={[styles.heroTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+              <View style={{ flex: 1 }}>
+                <AppText variant="caption" color={tint(palette.white, 0.8)} rtl={rtl}>
+                  {t(lang, 'last7')}
+                </AppText>
+                <AppText variant="display" color={palette.white} rtl={rtl} style={styles.bigNumber}>
+                  {percent(report.last7.adherence)}
+                </AppText>
+                <AppText variant="caption" color={tint(palette.white, 0.8)} rtl={rtl}>
+                  {t(lang, 'adherence')}
+                </AppText>
+              </View>
+              <ProgressRing
+                progress={report.last7.adherence}
+                size={92}
+                strokeWidth={9}
+                color={palette.white}
+                trackColor={tint(palette.white, 0.24)}
+              >
+                <Ionicons name="trending-up" size={30} color={palette.white} />
+              </ProgressRing>
             </View>
-            <ProgressBar ratio={report.last7.adherence} color={palette.primary} height={8} />
             <View style={[styles.statRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-              <Stat value={report.last7.counts.taken} label={t(lang, 'takenShort')} color={palette.success} bg={palette.successTint} />
-              <Stat value={report.last7.counts.missed} label={t(lang, 'missedShort')} color={palette.danger} bg={palette.dangerTint} />
-              <Stat value={report.last7.counts.skipped} label={t(lang, 'skippedShort')} color={palette.muted} bg={palette.surfaceSoft} />
+              <Stat
+                value={report.last7.counts.taken}
+                label={t(lang, 'takenShort')}
+                color={palette.white}
+                bg={tint(palette.white, 0.14)}
+                labelColor={tint(palette.white, 0.78)}
+              />
+              <Stat
+                value={report.last7.counts.missed}
+                label={t(lang, 'missedShort')}
+                color={palette.white}
+                bg={tint(palette.white, 0.14)}
+                labelColor={tint(palette.white, 0.78)}
+              />
+              <Stat
+                value={report.last7.counts.skipped}
+                label={t(lang, 'skippedShort')}
+                color={palette.white}
+                bg={tint(palette.white, 0.14)}
+                labelColor={tint(palette.white, 0.78)}
+              />
             </View>
-          </Card>
+          </LinearGradient>
+          </View>
 
           <View style={[styles.twoUp, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
             <Card style={styles.halfCard}>
@@ -221,13 +260,19 @@ export function AnalyticsScreen() {
   );
 }
 
-function Stat(props: { value: number; label: string; color: string; bg: string }) {
+function Stat(props: {
+  value: number;
+  label: string;
+  color: string;
+  bg: string;
+  labelColor?: string;
+}) {
   return (
     <View style={[styles.stat, { backgroundColor: props.bg }]}>
       <AppText variant="title" color={props.color} style={{ textAlign: 'center' }}>
         {props.value}
       </AppText>
-      <AppText variant="tiny" color={palette.muted} style={{ textAlign: 'center' }}>
+      <AppText variant="tiny" color={props.labelColor ?? palette.muted} style={{ textAlign: 'center' }}>
         {props.label}
       </AppText>
     </View>
@@ -342,10 +387,28 @@ function DayRow(props: { day: DayStats; first: boolean; lang: 'ar' | 'en'; rtl: 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
   content: { padding: space(5), paddingBottom: space(32) },
-  bigRow: { alignItems: 'flex-end', gap: space(2), marginTop: space(1), marginBottom: space(3) },
-  bigNumber: { fontSize: 46, lineHeight: 54 },
-  bigLabel: { marginBottom: space(3) },
-  statRow: { marginTop: space(4), gap: space(2) },
+  heroShadow: {
+    marginTop: space(5),
+    borderRadius: radius.card,
+    ...shadows.floating,
+  },
+  heroCard: {
+    padding: space(5),
+    borderRadius: radius.card,
+    overflow: 'hidden',
+  },
+  heroOrb: {
+    position: 'absolute',
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    backgroundColor: tint(palette.white, 0.08),
+    top: -80,
+    end: -50,
+  },
+  heroTop: { alignItems: 'center', gap: space(3) },
+  bigNumber: { fontSize: 48, lineHeight: 56, marginTop: space(1) },
+  statRow: { marginTop: space(5), gap: space(2) },
   stat: {
     flex: 1,
     alignItems: 'center',
@@ -362,13 +425,17 @@ const styles = StyleSheet.create({
   },
   barColumn: { flex: 1, alignItems: 'center' },
   barTrack: {
-    height: 96,
+    height: 104,
+    width: 14,
     justifyContent: 'flex-end',
-    width: '100%',
     alignItems: 'center',
     gap: 2,
+    borderRadius: 7,
+    backgroundColor: palette.surfaceSoft,
+    overflow: 'hidden',
+    paddingBottom: 0,
   },
-  barSegment: { width: 12, borderRadius: radius.pill },
+  barSegment: { width: 14, borderRadius: 0 },
   barLabel: { marginTop: space(2) },
   legend: { gap: space(4), marginTop: space(4) },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },

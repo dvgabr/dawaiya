@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { I18nManager, Pressable, StyleSheet, View } from 'react-native';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ReadexPro_400Regular,
@@ -25,7 +26,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { AppText, LoadingScreen, type IconName } from './src/ui/components';
 import { DirectionProvider } from './src/ui/direction';
-import { palette, shadows, space } from './src/ui/theme';
+import { gradients, palette, shadows, space } from './src/ui/theme';
 
 // Direction is handled in JS (see `rtl` in AppState), so the native layout stays
 // LTR. Otherwise a phone set to Arabic would flip our styles a second time.
@@ -188,6 +189,14 @@ function Shell() {
                     !active && pressed ? { opacity: 0.65 } : null,
                   ]}
                 >
+                  {active ? (
+                    <LinearGradient
+                      colors={gradients.primary}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  ) : null}
                   <Ionicons
                     name={active ? TAB_ICONS_ACTIVE[item.key] : TAB_ICONS[item.key]}
                     size={21}
@@ -196,7 +205,7 @@ function Shell() {
                   <AppText
                     variant="tiny"
                     color={active ? palette.white : palette.muted}
-                    style={{ textAlign: 'center' }}
+                    style={styles.tabLabel}
                     numberOfLines={1}
                   >
                     {item.label}
@@ -260,6 +269,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: space(0.5),
+    overflow: 'hidden',
   },
-  tabActive: { backgroundColor: palette.primary },
+  tabActive: { ...shadows.card },
+  tabLabel: { textAlign: 'center', fontSize: 10, lineHeight: 14 },
 });

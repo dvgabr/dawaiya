@@ -184,11 +184,16 @@ export function MedicationScreen(props: {
                     accessibilityRole="button"
                     style={({ pressed }) => [
                       styles.timeButton,
-                      { opacity: pressed ? 0.8 : 1 },
+                      {
+                        flexDirection: rtl ? 'row-reverse' : 'row',
+                        opacity: pressed ? 0.8 : 1,
+                      },
                     ]}
                   >
-                    <AppText variant="bodyStrong">{parts.clock}</AppText>
-                    <AppText variant="caption" color={palette.muted}>
+                    <AppText variant="bodyStrong" rtl={rtl}>
+                      {parts.clock}
+                    </AppText>
+                    <AppText variant="caption" color={palette.muted} rtl={rtl}>
                       {parts.period}
                     </AppText>
                   </Pressable>
@@ -358,7 +363,6 @@ const styles = StyleSheet.create({
     minHeight: 56,
     borderRadius: radius.control,
     backgroundColor: palette.surfaceSoft,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space(2),

@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { buildPersonDay } from '../domain/schedule';
-import { medsCountLabel, missedCountLabel, progressLabel, t } from '../i18n/strings';
+import { medsCountLabel, missedCountLabel, peopleCountLabel, progressLabel, t } from '../i18n/strings';
 import { useApp } from '../state/AppState';
 import { AppText, Avatar, Button, Card, EmptyState, PageHeader, ProgressBar } from '../ui/components';
 import { palette, space } from '../ui/theme';
@@ -25,6 +25,7 @@ export function PeopleScreen(props: {
       >
         <PageHeader
           title={t(lang, 'people')}
+          subtitle={peopleCountLabel(lang, app.people.length)}
           right={
             <Button
               label={t(lang, 'addPerson')}

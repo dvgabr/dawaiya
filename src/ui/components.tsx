@@ -16,6 +16,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { DisplayStatus, Lang } from '../domain/types';
@@ -23,6 +25,7 @@ import { dateKeyOf, pad2, parseDateKey } from '../domain/time';
 import { useRtl } from './direction';
 import { formatDateKeyLabel, formatTimeParts, monthYearLabel, t, weekdayInitials } from '../i18n/strings';
 import {
+  gradients,
   MIN_TOUCH,
   palette,
   radius,
@@ -145,9 +148,20 @@ export function Card(props: {
   );
 }
 
-export function SectionTitle(props: { children: string; rtl?: boolean; action?: React.ReactNode }) {
+export function SectionTitle(props: {
+  children: string;
+  rtl?: boolean;
+  action?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
   return (
-    <View style={[styles.sectionTitle, { flexDirection: props.rtl ? 'row-reverse' : 'row' }]}>
+    <View
+      style={[
+        styles.sectionTitle,
+        { flexDirection: props.rtl ? 'row-reverse' : 'row' },
+        props.style,
+      ]}
+    >
       <AppText variant="bodyStrong" color={palette.inkSoft} rtl={props.rtl} style={{ flex: 1 }}>
         {props.children}
       </AppText>
@@ -246,10 +260,21 @@ export function Button(props: {
         compact ? styles.buttonCompact : styles.buttonLarge,
         variant === 'primary' ? styles.buttonPrimary : null,
         { flexDirection: rtl ? 'row-reverse' : 'row' },
-        { backgroundColor: skin.bg, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 },
+        {
+          backgroundColor: variant === 'primary' ? 'transparent' : skin.bg,
+          opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
+        },
         props.style,
       ]}
     >
+      {variant === 'primary' ? (
+        <LinearGradient
+          colors={gradients.primary}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
       {icon ? <Ionicons name={icon} size={compact ? 18 : 20} color={skin.fg} /> : null}
       <AppText
         variant={compact ? 'caption' : 'bodyStrong'}
@@ -382,13 +407,67 @@ export function Avatar(props: { name: string; color: string; size?: number }) {
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: tint(props.color, 0.16),
+          overflow: 'hidden',
         },
       ]}
     >
-      <AppText variant="headline" color={props.color}>
+      <LinearGradient
+        colors={[tint(props.color, 0.1), tint(props.color, 0.24)]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <AppText
+        variant="headline"
+        color={props.color}
+        style={{ fontSize: Math.max(15, size * 0.42), lineHeight: Math.max(22, size * 0.56) }}
+      >
         {props.name.trim().charAt(0)}
       </AppText>
+    </View>
+  );
+}
+
+/** A circular progress indicator drawn with SVG, with optional centred content. */
+export function ProgressRing(props: {
+  progress: number;
+  size?: number;
+  strokeWidth?: number;
+  color?: string;
+  trackColor?: string;
+  children?: React.ReactNode;
+}) {
+  const size = props.size ?? 64;
+  const strokeWidth = props.strokeWidth ?? 7;
+  const r = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * r;
+  const ratio = Math.max(0, Math.min(1, props.progress));
+  const offset = circumference * (1 - ratio);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          stroke={props.trackColor ?? palette.neutralTint}
+          strokeWidth={strokeWidth}
+          fill="none"
+        />
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          stroke={props.color ?? palette.primary}
+          strokeWidth={strokeWidth}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={`${circumference} ${circumference}`}
+          strokeDashoffset={offset}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      </Svg>
+      {props.children}
     </View>
   );
 }
@@ -538,8 +617,9 @@ export function Chips<T extends string>(props: {
   value: T;
   onChange: (value: T) => void;
 }) {
+  const rtl = useRtl();
   return (
-    <View style={styles.chips}>
+    <View style={[styles.chips, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
       {props.options.map((option) => {
         const active = option.value === props.value;
         return (
@@ -734,7 +814,9 @@ function TimePickerContent(props: {
         />
       }
     >
-      <View style={styles.timePreview}>
+      <View
+        style={[styles.timePreview, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+      >
         <AppText variant="display" color={palette.ink}>
           {parts.clock}
         </AppText>
@@ -970,11 +1052,16 @@ export function EmptyState(props: {
 }) {
   return (
     <View style={styles.empty}>
-      <View style={styles.emptyHalo}>
+      <LinearGradient
+        colors={gradients.soft}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.emptyHalo}
+      >
         <View style={styles.emptyIcon}>
           <Ionicons name={props.icon} size={30} color={palette.primary} />
         </View>
-      </View>
+      </LinearGradient>
       <AppText
         variant="headline"
         rtl={props.rtl}
@@ -1005,9 +1092,14 @@ export function EmptyState(props: {
 export function LoadingScreen(props: { label: string }) {
   return (
     <View style={styles.loading}>
-      <View style={styles.loadingMark}>
+      <LinearGradient
+        colors={gradients.primary}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.loadingMark}
+      >
         <Ionicons name="medkit" size={30} color={palette.white} />
-      </View>
+      </LinearGradient>
       <AppText variant="caption" color={palette.muted} style={{ marginTop: space(4) }}>
         {props.label}
       </AppText>
@@ -1045,6 +1137,7 @@ const styles = StyleSheet.create({
     gap: space(2),
     borderRadius: radius.control,
     paddingHorizontal: space(5),
+    overflow: 'hidden',
   },
   buttonPrimary: { ...shadows.card },
   buttonLarge: { minHeight: 56 },
@@ -1126,7 +1219,7 @@ const styles = StyleSheet.create({
     padding: space(1),
   },
   stepperValue: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
+  chips: { flexWrap: 'wrap', gap: space(2) },
   chip: {
     paddingHorizontal: space(4),
     paddingVertical: space(2.5),
@@ -1190,7 +1283,6 @@ const styles = StyleSheet.create({
   wheels: { gap: space(4), marginTop: space(4) },
   wheelLabel: { textAlign: 'center', marginBottom: space(1) },
   timePreview: {
-    flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'center',
     gap: space(2),
@@ -1201,7 +1293,6 @@ const styles = StyleSheet.create({
     width: 112,
     height: 112,
     borderRadius: 56,
-    backgroundColor: palette.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1219,7 +1310,6 @@ const styles = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 24,
-    backgroundColor: palette.primary,
     alignItems: 'center',
     justifyContent: 'center',
     ...shadows.floating,

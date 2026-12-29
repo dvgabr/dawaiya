@@ -23,6 +23,12 @@ export const palette = {
 
 export const radius = { card: 24, sheet: 32, control: 18, small: 14, pill: 999 } as const;
 
+export const gradients = {
+  primary: ['#3B82F6', '#2563EB', '#1D4ED8'] as const,
+  indigo: ['#6366F1', '#4F46E5'] as const,
+  soft: ['#EEF4FF', '#F8FAFF'] as const,
+} as const;
+
 export const space = (steps: number): number => steps * 4;
 
 export const fonts = {

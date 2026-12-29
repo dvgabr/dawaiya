@@ -15,6 +15,7 @@ import {
   EmptyState,
   IconButton,
   ProgressBar,
+  ProgressRing,
   SectionTitle,
 } from '../ui/components';
 import { DoctorReportSheet } from '../ui/DoctorReportSheet';
@@ -93,19 +94,37 @@ export function PersonAnalyticsScreen(props: { person: Person; onBack: () => voi
                 <AppText variant="caption" color={palette.muted} rtl={rtl}>
                   {t(lang, 'last7')}
                 </AppText>
-                <AppText variant="title" style={{ marginTop: space(1) }}>
-                  {`${Math.round(report.last7.adherence * 100)}%`}
-                </AppText>
-                <ProgressBar ratio={report.last7.adherence} color={props.person.color} height={7} />
+                <View style={[styles.ringRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  <ProgressRing
+                    progress={report.last7.adherence}
+                    size={54}
+                    strokeWidth={6}
+                    color={props.person.color}
+                  >
+                    <Ionicons name="checkmark" size={20} color={props.person.color} />
+                  </ProgressRing>
+                  <AppText variant="title">
+                    {`${Math.round(report.last7.adherence * 100)}%`}
+                  </AppText>
+                </View>
               </Card>
               <Card style={styles.halfCard}>
                 <AppText variant="caption" color={palette.muted} rtl={rtl}>
                   {t(lang, 'last30')}
                 </AppText>
-                <AppText variant="title" style={{ marginTop: space(1) }}>
-                  {`${Math.round(report.last30.adherence * 100)}%`}
-                </AppText>
-                <ProgressBar ratio={report.last30.adherence} color={props.person.color} height={7} />
+                <View style={[styles.ringRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                  <ProgressRing
+                    progress={report.last30.adherence}
+                    size={54}
+                    strokeWidth={6}
+                    color={props.person.color}
+                  >
+                    <Ionicons name="calendar" size={18} color={props.person.color} />
+                  </ProgressRing>
+                  <AppText variant="title">
+                    {`${Math.round(report.last30.adherence * 100)}%`}
+                  </AppText>
+                </View>
               </Card>
             </View>
 
@@ -210,6 +229,7 @@ const styles = StyleSheet.create({
   avatarHalo: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' },
   twoUp: { gap: space(3), marginBottom: space(3) },
   halfCard: { flex: 1, padding: space(4) },
+  ringRow: { alignItems: 'center', gap: space(2.5), marginTop: space(3) },
   statRow: { alignItems: 'center', gap: space(2) },
   statIcon: {
     width: 32,

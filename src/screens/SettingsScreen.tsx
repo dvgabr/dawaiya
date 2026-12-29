@@ -8,7 +8,7 @@ import { formatMonthYear, formatTimeFromDate, t } from '../i18n/strings';
 import { permissionLabelKey } from '../notifications/setup';
 import { sendTestNotification } from '../notifications/scheduler';
 import { useApp } from '../state/AppState';
-import { AppText, Button, Card, PageHeader, Segmented, Stepper, type IconName } from '../ui/components';
+import { AppText, Button, Card, PageHeader, SectionTitle, Segmented, Stepper, type IconName } from '../ui/components';
 import { palette, radius, space } from '../ui/theme';
 
 function SettingBlock(props: { icon: IconName; label: string; hint?: string; children: React.ReactNode }) {
@@ -46,6 +46,10 @@ export function SettingsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <PageHeader title={t(lang, 'settings')} />
+
+        <SectionTitle rtl={rtl} style={{ marginTop: 0 }}>
+          {t(lang, 'general')}
+        </SectionTitle>
 
         <Card style={{ marginBottom: space(3) }}>
           <View style={[styles.labelRow, { flexDirection: rtl ? 'row-reverse' : 'row', marginBottom: space(3) }]}>
@@ -111,6 +115,8 @@ export function SettingsScreen() {
             </SettingBlock>
           </View>
         </Card>
+
+        <SectionTitle rtl={rtl}>{t(lang, 'notifications')}</SectionTitle>
 
         <Card style={{ marginBottom: space(3) }}>
           <View style={[styles.row, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
@@ -200,6 +206,8 @@ export function SettingsScreen() {
             />
           </View>
         </Card>
+
+        <SectionTitle rtl={rtl}>{t(lang, 'about')}</SectionTitle>
 
         <Card>
           <View style={[styles.row, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
