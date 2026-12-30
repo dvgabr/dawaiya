@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -288,7 +288,7 @@ export function LabsScreen(props: {
                         showsHorizontalScrollIndicator={false}
                         contentContainerStyle={[
                           styles.thumbs,
-                          { flexDirection: rtl ? 'row-reverse' : 'row' },
+                          { flexDirection: rtl ? 'row-reverse' : 'row', flexGrow: 1 },
                         ]}
                       >
                         {test.photos.map((photo, index) => (
@@ -304,11 +304,7 @@ export function LabsScreen(props: {
                               { backgroundColor: tint(person?.color ?? palette.primary, 0.14) },
                             ]}
                           >
-                            <Ionicons
-                              name="image-outline"
-                              size={18}
-                              color={person?.color ?? palette.primary}
-                            />
+                            <Image source={{ uri: photo.uri }} style={styles.thumbPhoto} />
                           </Pressable>
                         ))}
                       </ScrollView>
@@ -374,6 +370,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
     height: 44,
     justifyContent: 'center',
+    overflow: 'hidden',
     width: 44,
   },
+  thumbPhoto: { borderRadius: radius.control, height: '100%', width: '100%' },
 });

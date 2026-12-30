@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { LabPhoto, LabTest, LabValue } from '../domain/types';
 import { dateKeyOf } from '../domain/time';
-import { formatDateKeyLabel, t, valuesCountLabel } from '../i18n/strings';
+import { formatDateKeyLabel, photosCountLabel, t, valuesCountLabel } from '../i18n/strings';
 import { newId } from '../db/db';
 import { useApp } from '../state/AppState';
 import {
@@ -18,6 +18,7 @@ import {
   IconButton,
   SubHeader,
 } from '../ui/components';
+import { ConfirmSheet } from '../ui/ConfirmSheet';
 import { OptionSheet } from '../ui/OptionSheet';
 import { PhotoViewer } from '../ui/PhotoViewer';
 import { palette, radius, space } from '../ui/theme';
@@ -51,6 +52,7 @@ export function LabEditorScreen(props: {
   const [pickingDate, setPickingDate] = useState(false);
   const [pickingPhoto, setPickingPhoto] = useState(false);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -136,16 +138,9 @@ export function LabEditorScreen(props: {
 
   const remove = () => {
     if (!editing) return;
-    Alert.alert(t(lang, 'deleteLabTitle'), t(lang, 'deleteLabBody'), [
-      { text: t(lang, 'keep'), style: 'cancel' },
-      {
-        text: t(lang, 'delete'),
-        style: 'destructive',
-        onPress: () => {
-          void app.removeLab(editing.id).then(props.onDone);
-        },
-      },
-    ]);
+    const testId = editing.id;
+    setConfirmingDelete(false);
+    void app.removeLab(testId).then(props.onDone);
   };
 
   return (
@@ -289,7 +284,7 @@ export function LabEditorScreen(props: {
             </AppText>
             <AppText variant="tiny" color={palette.muted} rtl={rtl}>
               {photos.length > 0
-                ? t(lang, 'photosCount', { n: photos.length })
+                ? photosCountLabel(lang, photos.length)
                 : t(lang, 'labNoPhotos')}
             </AppText>
           </View>
@@ -297,7 +292,10 @@ export function LabEditorScreen(props: {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[styles.photos, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+              contentContainerStyle={[
+                styles.photos,
+                { flexDirection: rtl ? 'row-reverse' : 'row', flexGrow: 1 },
+              ]}
             >
               {photos.map((photo, index) => (
                 <View key={photo.id} style={styles.photoWrap}>
@@ -352,7 +350,7 @@ export function LabEditorScreen(props: {
             label={t(lang, 'deleteLabAction')}
             icon="trash-outline"
             variant="danger"
-            onPress={remove}
+            onPress={() => setConfirmingDelete(true)}
             style={{ marginTop: space(3) }}
           />
         ) : null}
@@ -390,6 +388,16 @@ export function LabEditorScreen(props: {
             onPress: () => void addPhoto('library'),
           },
         ]}
+      />
+      <ConfirmSheet
+        visible={confirmingDelete}
+        title={t(lang, 'deleteLabTitle')}
+        body={t(lang, 'deleteLabBody')}
+        confirmLabel={t(lang, 'delete')}
+        cancelLabel={t(lang, 'keep')}
+        onConfirm={remove}
+        onClose={() => setConfirmingDelete(false)}
+        rtl={rtl}
       />
       <PhotoViewer
         uris={photos.map((photo) => photo.uri)}

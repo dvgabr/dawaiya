@@ -778,6 +778,15 @@ export function medsCountLabel(lang: Lang, count: number): string {
   return `${count} دواءً`;
 }
 
+export function photosCountLabel(lang: Lang, count: number): string {
+  if (lang === 'en') return count === 1 ? '1 photo' : `${count} photos`;
+  if (count === 0) return 'مفيش صور';
+  if (count === 1) return 'صورة واحدة';
+  if (count === 2) return 'صورتين';
+  if (count <= 10) return `${count} صور`;
+  return `${count} صورة`;
+}
+
 export function valuesCountLabel(lang: Lang, count: number): string {
   if (lang === 'en') return count === 1 ? '1 value' : `${count} values`;
   if (count === 1) return 'قيمة واحدة';
