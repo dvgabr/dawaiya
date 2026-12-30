@@ -4,9 +4,9 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { LabPhoto, LabTest } from '../domain/types';
+import type { LabPhoto, LabTest, LabValue } from '../domain/types';
 import { dateKeyOf } from '../domain/time';
-import { formatDateKeyLabel, t } from '../i18n/strings';
+import { formatDateKeyLabel, t, valuesCountLabel } from '../i18n/strings';
 import { newId } from '../db/db';
 import { useApp } from '../state/AppState';
 import {
@@ -15,6 +15,7 @@ import {
   Card,
   DatePickerSheet,
   Field,
+  IconButton,
   SubHeader,
 } from '../ui/components';
 import { OptionSheet } from '../ui/OptionSheet';
@@ -39,9 +40,12 @@ export function LabEditorScreen(props: {
   const [name, setName] = useState(editing?.name ?? '');
   const [dateKey, setDateKey] = useState(editing?.dateKey ?? dateKeyOf(new Date()));
   const [place, setPlace] = useState(editing?.place ?? '');
-  const [value, setValue] = useState(editing?.value ?? '');
-  const [unit, setUnit] = useState(editing?.unit ?? '');
-  const [referenceRange, setReferenceRange] = useState(editing?.referenceRange ?? '');
+  const [values, setValues] = useState<LabValue[]>(() => {
+    const existing = editing?.values ?? [];
+    if (existing.length > 0) return existing.map((value) => ({ ...value }));
+    // One row to start with, so a single-result test is still one screen of typing.
+    return [blankValue()];
+  });
   const [notes, setNotes] = useState(editing?.notes ?? '');
   const [photos, setPhotos] = useState<LabPhoto[]>(editing?.photos ?? []);
   const [pickingDate, setPickingDate] = useState(false);
@@ -53,6 +57,12 @@ export function LabEditorScreen(props: {
   // One id for the lifetime of the screen, so photos taken before the first
   // save stay attached to the record that gets saved.
   const [testId] = useState(() => editing?.id ?? newId('lab'));
+
+  const setValueField = (id: string, field: 'name' | 'value' | 'unit' | 'referenceRange', text: string) => {
+    setValues((prev) => prev.map((row) => (row.id === id ? { ...row, [field]: text } : row)));
+  };
+  const addValue = () => setValues((prev) => [...prev, blankValue()]);
+  const removeValue = (id: string) => setValues((prev) => prev.filter((row) => row.id !== id));
 
   const addPhoto = async (source: 'camera' | 'library') => {
     try {
@@ -106,9 +116,16 @@ export function LabEditorScreen(props: {
       name: name.trim(),
       dateKey,
       place: place.trim(),
-      value: value.trim(),
-      unit: unit.trim(),
-      referenceRange: referenceRange.trim(),
+      values: values
+        .map((row) => ({
+          id: row.id,
+          name: row.name.trim(),
+          value: row.value.trim(),
+          unit: row.unit.trim(),
+          referenceRange: row.referenceRange.trim(),
+        }))
+        // A row the user opened and never filled is not a value.
+        .filter((row) => row.name || row.value || row.unit || row.referenceRange),
       notes: notes.trim(),
       createdAt: editing?.createdAt ?? new Date().toISOString(),
       photos,
@@ -178,36 +195,79 @@ export function LabEditorScreen(props: {
         </Card>
 
         <Card style={{ marginBottom: space(3) }}>
-          <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
-            {t(lang, 'labResult')}
-          </AppText>
-          <View style={[styles.pair, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-            <View style={{ flex: 2 }}>
-              <Field
-                label={t(lang, 'labValue')}
-                value={value}
-                onChangeText={setValue}
-                placeholder="12.5"
-                ltr
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Field
-                label={t(lang, 'labUnit')}
-                value={unit}
-                onChangeText={setUnit}
-                placeholder="g/dL"
-                ltr
-              />
-            </View>
+          <View style={[styles.valueHead, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ flex: 1 }}>
+              {t(lang, 'labResult')}
+            </AppText>
+            {values.length > 1 ? (
+              <AppText variant="tiny" color={palette.muted} rtl={rtl}>
+                {valuesCountLabel(lang, values.length)}
+              </AppText>
+            ) : null}
           </View>
-          <Field
-            label={t(lang, 'labReference')}
-            value={referenceRange}
-            onChangeText={setReferenceRange}
-            placeholder="10 - 15"
-            ltr
-            hint={t(lang, 'labReferenceHint')}
+
+          {values.map((row, index) => (
+            <View key={row.id} style={[styles.valueBox, index === 0 ? null : { marginTop: space(3) }]}>
+              <View style={[styles.valueTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                {values.length > 1 ? (
+                  <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ flex: 1 }}>
+                    {t(lang, 'labValueNumber', { n: index + 1 })}
+                  </AppText>
+                ) : (
+                  <View style={{ flex: 1 }} />
+                )}
+                <IconButton
+                  name="close"
+                  size={16}
+                  tone="plain"
+                  onPress={() => removeValue(row.id)}
+                  accessibilityLabel={t(lang, 'labRemoveValue')}
+                />
+              </View>
+              <Field
+                label={t(lang, 'labValueName')}
+                value={row.name}
+                onChangeText={(text) => setValueField(row.id, 'name', text)}
+                placeholder={t(lang, 'labValueNamePlaceholder')}
+                rtl={rtl}
+              />
+              <View style={[styles.pair, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                <View style={{ flex: 2 }}>
+                  <Field
+                    label={t(lang, 'labValue')}
+                    value={row.value}
+                    onChangeText={(text) => setValueField(row.id, 'value', text)}
+                    placeholder="12.5"
+                    ltr
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Field
+                    label={t(lang, 'labUnit')}
+                    value={row.unit}
+                    onChangeText={(text) => setValueField(row.id, 'unit', text)}
+                    placeholder="g/dL"
+                    ltr
+                  />
+                </View>
+              </View>
+              <Field
+                label={t(lang, 'labReference')}
+                value={row.referenceRange}
+                onChangeText={(text) => setValueField(row.id, 'referenceRange', text)}
+                placeholder="10 - 15"
+                ltr
+                hint={index === 0 ? t(lang, 'labReferenceHint') : undefined}
+              />
+            </View>
+          ))}
+
+          <Button
+            label={t(lang, 'labAddValue')}
+            icon="add"
+            variant="tonal"
+            compact
+            onPress={addValue}
           />
         </Card>
 
@@ -352,6 +412,17 @@ const styles = StyleSheet.create({
     paddingVertical: space(3.5),
   },
   photoHead: { alignItems: 'center', gap: space(2) },
+  valueHead: { alignItems: 'center', gap: space(2) },
+  valueBox: {
+    // Outlined rather than tinted: the fields inside are tinted, and a tinted
+    // box would hide them.
+    borderColor: palette.line,
+    borderRadius: radius.control,
+    borderWidth: 1,
+    paddingHorizontal: space(3),
+    paddingTop: space(2),
+  },
+  valueTop: { alignItems: 'center' },
   pair: { gap: space(2) },
   photos: { gap: space(2), marginTop: space(3) },
   photoWrap: { position: 'relative' },
@@ -367,3 +438,8 @@ const styles = StyleSheet.create({
     width: 22,
   },
 });
+
+/** A fresh value row, with its id kept for the whole time the screen is open. */
+function blankValue(): LabValue {
+  return { id: newId('labval'), name: '', value: '', unit: '', referenceRange: '' };
+}

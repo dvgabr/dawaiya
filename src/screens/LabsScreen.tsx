@@ -4,8 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { LabTest } from '../domain/types';
-import { isOutOfRange, sortLabTests } from '../domain/labs';
-import { formatDateKeyLabel, t } from '../i18n/strings';
+import { isOutOfRange, labOutOfRangeCount, sortLabTests } from '../domain/labs';
+import { formatDateKeyLabel, moreValuesLabel, outOfRangeCountLabel, t } from '../i18n/strings';
 import { useApp } from '../state/AppState';
 import {
   AppText,
@@ -39,6 +39,16 @@ export function LabsScreen(props: {
   const [personId, setPersonId] = useState<string | null>(props.initialPersonId ?? null);
   const [picking, setPicking] = useState(false);
   const [viewer, setViewer] = useState<{ uris: string[]; index: number } | null>(null);
+  // Which cards are showing all their values rather than the first three.
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const toggleOpen = (testId: string) => {
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(testId)) next.delete(testId);
+      else next.add(testId);
+      return next;
+    });
+  };
 
   const visible = sortLabTests(
     personId ? app.labs.filter((test) => test.personId === personId) : app.labs,
@@ -101,10 +111,13 @@ export function LabsScreen(props: {
             ) : null}
             {visible.map((test) => {
               const person = personOf(test);
-              const flag = isOutOfRange(test);
-              const value = test.value.trim();
-              const unit = test.unit.trim();
-              const range = test.referenceRange.trim();
+              const flags = labOutOfRangeCount(test);
+              const values = test.values;
+              const expanded = open.has(test.id);
+              const shown = expanded ? values : values.slice(0, 3);
+              const hidden = values.length - shown.length;
+              // One unnamed value is the whole result, and reads like it always did.
+              const single = values.length === 1 && !values[0].name.trim();
               return (
                 <Pressable
                   key={test.id}
@@ -131,17 +144,17 @@ export function LabsScreen(props: {
                             .join(' · ')}
                         </AppText>
                       </View>
-                      {flag === true ? (
+                      {flags > 0 ? (
                         <View style={styles.flag}>
                           <Ionicons name="alert-circle" size={14} color={palette.danger} />
                           <AppText variant="tiny" color={palette.danger}>
-                            {t(lang, 'labOutOfRange')}
+                            {flags === 1 ? t(lang, 'labOutOfRange') : outOfRangeCountLabel(lang, flags)}
                           </AppText>
                         </View>
                       ) : null}
                     </View>
 
-                    {value || range || unit ? (
+                    {values.length === 0 ? null : single ? (
                       <View
                         style={[
                           styles.result,
@@ -151,34 +164,117 @@ export function LabsScreen(props: {
                           },
                         ]}
                       >
-                        {value ? (
+                        {values[0].value ? (
                           <View style={styles.valueGroup}>
                             <AppText
                               variant="title"
-                              color={flag === true ? palette.danger : palette.ink}
+                              color={isOutOfRange(values[0]) === true ? palette.danger : palette.ink}
                               numberOfLines={1}
                             >
-                              {`\u200E${value}\u200E`}
+                              {`\u200E${values[0].value}\u200E`}
                             </AppText>
-                            {unit ? (
+                            {values[0].unit ? (
                               <AppText variant="caption" color={palette.muted}>
-                                {`\u200E${unit}\u200E`}
+                                {`\u200E${values[0].unit}\u200E`}
                               </AppText>
                             ) : null}
                           </View>
                         ) : null}
-                        {range ? (
+                        {values[0].referenceRange ? (
                           <AppText
                             variant="tiny"
                             color={palette.muted}
                             rtl={rtl}
                             style={{ flex: 1 }}
                           >
-                            {`${t(lang, 'labReference')}: \u200E${range}\u200E`}
+                            {`${t(lang, 'labReference')}: \u200E${values[0].referenceRange}\u200E`}
                           </AppText>
                         ) : null}
                       </View>
-                    ) : null}
+                    ) : (
+                      <View
+                        style={[
+                          styles.valueList,
+                          { backgroundColor: tint(person?.color ?? palette.primary, 0.1) },
+                        ]}
+                      >
+                        {shown.map((row) => {
+                          const out = isOutOfRange(row) === true;
+                          return (
+                            <View
+                              key={row.id}
+                              style={[
+                                styles.valueRow,
+                                { flexDirection: rtl ? 'row-reverse' : 'row' },
+                              ]}
+                            >
+                              <View style={{ flex: 1 }}>
+                                {row.name ? (
+                                  <AppText variant="bodyStrong" rtl={rtl} numberOfLines={1}>
+                                    {row.name}
+                                  </AppText>
+                                ) : null}
+                                {row.referenceRange ? (
+                                  <AppText
+                                    variant="tiny"
+                                    color={palette.muted}
+                                    rtl={rtl}
+                                    numberOfLines={1}
+                                    style={{ marginTop: space(0.5) }}
+                                  >
+                                    {`${t(lang, 'labReference')}: \u200E${row.referenceRange}\u200E`}
+                                  </AppText>
+                                ) : null}
+                              </View>
+                              <View
+                                style={[
+                                  styles.valueEnd,
+                                  { flexDirection: rtl ? 'row-reverse' : 'row' },
+                                ]}
+                              >
+                                <AppText
+                                  variant="bodyStrong"
+                                  color={out ? palette.danger : palette.ink}
+                                  numberOfLines={1}
+                                >
+                                  {`\u200E${row.value}\u200E`}
+                                </AppText>
+                                {row.unit ? (
+                                  <AppText variant="tiny" color={palette.muted} numberOfLines={1}>
+                                    {`\u200E${row.unit}\u200E`}
+                                  </AppText>
+                                ) : null}
+                                {out ? (
+                                  <Ionicons name="alert-circle" size={13} color={palette.danger} />
+                                ) : null}
+                              </View>
+                            </View>
+                          );
+                        })}
+                        {hidden > 0 || expanded ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={
+                              expanded ? t(lang, 'labValuesLess') : moreValuesLabel(lang, hidden)
+                            }
+                            onPress={() => toggleOpen(test.id)}
+                            style={({ pressed }) => [
+                              styles.moreRow,
+                              { flexDirection: rtl ? 'row-reverse' : 'row', opacity: pressed ? 0.7 : 1 },
+                            ]}
+                          >
+                            <Ionicons
+                              name={expanded ? 'chevron-up' : 'chevron-down'}
+                              size={14}
+                              color={palette.primary}
+                            />
+                            <AppText variant="tiny" color={palette.primary} rtl={rtl}>
+                              {expanded ? t(lang, 'labValuesLess') : moreValuesLabel(lang, hidden)}
+                            </AppText>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    )}
 
                     {test.notes ? (
                       <AppText variant="caption" color={palette.inkSoft} rtl={rtl} style={styles.notes}>
@@ -254,6 +350,15 @@ const styles = StyleSheet.create({
     paddingVertical: space(1),
   },
   valueGroup: { alignItems: 'baseline', flexDirection: 'row', gap: space(1.5) },
+  valueList: {
+    borderRadius: radius.control,
+    marginTop: space(3),
+    paddingHorizontal: space(4),
+    paddingVertical: space(2),
+  },
+  valueRow: { alignItems: 'center', gap: space(3), paddingVertical: space(2) },
+  valueEnd: { alignItems: 'baseline', gap: space(1.5) },
+  moreRow: { alignItems: 'center', gap: space(1.5), paddingBottom: space(2), paddingTop: space(1) },
   result: {
     alignItems: 'center',
     borderRadius: radius.control,

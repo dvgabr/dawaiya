@@ -14,7 +14,7 @@ import type {
 import { DEFAULT_GRACE_MINUTES, DEFAULT_SNOOZE_MINUTES, DEFAULT_WINDOW_DAYS } from '../domain/schedule';
 
 const DB_NAME = 'dawaiya.db';
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 let database: SQLite.SQLiteDatabase | null = null;
 
@@ -168,6 +168,30 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
         created_at TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_lab_photos_test ON lab_photos(test_id);
+    `);
+  }
+
+  if (current < 7) {
+    // A lab test became the sheet-level thing, holding one value per measured
+    // result. Every row that already had a result keeps it as its one value,
+    // so nothing is lost and nothing has to be typed again.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS lab_values (
+        id TEXT PRIMARY KEY NOT NULL,
+        test_id TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        name TEXT NOT NULL DEFAULT '',
+        value TEXT NOT NULL DEFAULT '',
+        unit TEXT NOT NULL DEFAULT '',
+        reference_range TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX IF NOT EXISTS idx_lab_values_test ON lab_values(test_id);
+    `);
+    await db.execAsync(`
+      INSERT OR IGNORE INTO lab_values (id, test_id, position, name, value, unit, reference_range)
+      SELECT id || ':v0', id, 0, '', value, unit, reference_range
+        FROM lab_tests
+       WHERE TRIM(value) <> '' OR TRIM(unit) <> '' OR TRIM(reference_range) <> '';
     `);
   }
 

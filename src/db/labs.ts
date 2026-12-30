@@ -1,4 +1,4 @@
-import type { LabPhoto, LabTest } from '../domain/types';
+import type { LabPhoto, LabTest, LabValue } from '../domain/types';
 import { getDatabase, newId } from './db';
 
 interface LabRow {
@@ -7,11 +7,18 @@ interface LabRow {
   name: string;
   date_key: string;
   place: string;
+  notes: string;
+  created_at: string;
+}
+
+interface LabValueRow {
+  id: string;
+  test_id: string;
+  position: number;
+  name: string;
   value: string;
   unit: string;
   reference_range: string;
-  notes: string;
-  created_at: string;
 }
 
 interface LabPhotoRow {
@@ -25,20 +32,38 @@ function toPhoto(row: LabPhotoRow): LabPhoto {
   return { id: row.id, testId: row.test_id, uri: row.uri, createdAt: row.created_at };
 }
 
-function toTest(row: LabRow, photos: LabPhoto[]): LabTest {
+function toValue(row: LabValueRow): LabValue {
+  return {
+    id: row.id,
+    name: row.name,
+    value: row.value,
+    unit: row.unit,
+    referenceRange: row.reference_range,
+  };
+}
+
+function toTest(row: LabRow, values: LabValue[], photos: LabPhoto[]): LabTest {
   return {
     id: row.id,
     personId: row.person_id,
     name: row.name,
     dateKey: row.date_key,
     place: row.place,
-    value: row.value,
-    unit: row.unit,
-    referenceRange: row.reference_range,
+    values,
     notes: row.notes,
     createdAt: row.created_at,
     photos,
   };
+}
+
+function groupBy<T>(rows: T[], key: (row: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const list = groups.get(key(row)) ?? [];
+    list.push(row);
+    groups.set(key(row), list);
+  }
+  return groups;
 }
 
 export async function listLabTests(personId?: string): Promise<LabTest[]> {
@@ -54,45 +79,62 @@ export async function listLabTests(personId?: string): Promise<LabTest[]> {
   const photos = await db.getAllAsync<LabPhotoRow>(
     'SELECT * FROM lab_photos ORDER BY created_at ASC',
   );
-  const byTest = new Map<string, LabPhoto[]>();
-  for (const photo of photos) {
-    const list = byTest.get(photo.test_id) ?? [];
-    list.push(toPhoto(photo));
-    byTest.set(photo.test_id, list);
-  }
-  return rows.map((row) => toTest(row, byTest.get(row.id) ?? []));
+  const values = await db.getAllAsync<LabValueRow>(
+    'SELECT * FROM lab_values ORDER BY test_id ASC, position ASC',
+  );
+  const photosByTest = groupBy(photos, (photo) => photo.test_id);
+  const valuesByTest = groupBy(values, (value) => value.test_id);
+  return rows.map((row) =>
+    toTest(
+      row,
+      (valuesByTest.get(row.id) ?? []).map(toValue),
+      (photosByTest.get(row.id) ?? []).map(toPhoto),
+    ),
+  );
 }
 
+/**
+ * Writes the test and replaces its values in one go: the values are a list the
+ * user edited on screen, so the saved list is the whole truth for that test.
+ */
 export async function saveLabTest(test: LabTest): Promise<void> {
   const db = await getDatabase();
   await db.runAsync(
-    `INSERT INTO lab_tests
-       (id, person_id, name, date_key, place, value, unit, reference_range, notes, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO lab_tests (id, person_id, name, date_key, place, notes, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        person_id = excluded.person_id,
        name = excluded.name,
        date_key = excluded.date_key,
        place = excluded.place,
-       value = excluded.value,
-       unit = excluded.unit,
-       reference_range = excluded.reference_range,
        notes = excluded.notes`,
     test.id,
     test.personId,
     test.name,
     test.dateKey,
     test.place,
-    test.value,
-    test.unit,
-    test.referenceRange,
     test.notes,
     test.createdAt,
   );
+  await db.runAsync('DELETE FROM lab_values WHERE test_id = ?', test.id);
+  for (const [position, value] of test.values.entries()) {
+    await db.runAsync(
+      `INSERT INTO lab_values (id, test_id, position, name, value, unit, reference_range)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      value.id,
+      test.id,
+      position,
+      value.name,
+      value.value,
+      value.unit,
+      value.referenceRange,
+    );
+  }
 }
 
 export async function deleteLabTest(testId: string): Promise<void> {
   const db = await getDatabase();
+  await db.runAsync('DELETE FROM lab_values WHERE test_id = ?', testId);
   await db.runAsync('DELETE FROM lab_photos WHERE test_id = ?', testId);
   await db.runAsync('DELETE FROM lab_tests WHERE id = ?', testId);
 }

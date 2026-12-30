@@ -1,4 +1,4 @@
-import type { LabTest } from './types';
+import type { LabTest, LabValue } from './types';
 
 /** Newest first; same day falls back to the newest record. */
 export function sortLabTests(tests: readonly LabTest[]): LabTest[] {
@@ -9,17 +9,17 @@ export function sortLabTests(tests: readonly LabTest[]): LabTest[] {
 }
 
 /** "12.5 mg/dL", "12.5", "mg/dL", or an empty string when nothing was entered. */
-export function labValueLabel(test: Pick<LabTest, 'value' | 'unit'>): string {
-  const value = test.value.trim();
-  const unit = test.unit.trim();
-  if (value && unit) return `${value} ${unit}`;
-  return value || unit;
+export function labValueLabel(value: Pick<LabValue, 'value' | 'unit'>): string {
+  const printed = value.value.trim();
+  const unit = value.unit.trim();
+  if (printed && unit) return `${printed} ${unit}`;
+  return printed || unit;
 }
 
 /** "10 - 15 mg/dL" with the unit carried over, or the range on its own. */
-export function labReferenceLabel(test: Pick<LabTest, 'referenceRange' | 'unit'>): string {
-  const range = test.referenceRange.trim();
-  const unit = test.unit.trim();
+export function labReferenceLabel(value: Pick<LabValue, 'referenceRange' | 'unit'>): string {
+  const range = value.referenceRange.trim();
+  const unit = value.unit.trim();
   if (!range) return '';
   return unit && !range.includes(unit) ? `${range} ${unit}` : range;
 }
@@ -32,18 +32,24 @@ export function labReferenceLabel(test: Pick<LabTest, 'referenceRange' | 'unit'>
  * as "no answer" rather than as a false alarm.
  */
 export function isOutOfRange(
-  test: Pick<LabTest, 'value' | 'referenceRange'>,
+  value: Pick<LabValue, 'value' | 'referenceRange'>,
 ): boolean | null {
-  const value = Number(test.value.trim());
-  if (!Number.isFinite(value) || test.value.trim() === '') return null;
-  const match = test.referenceRange.trim().match(/^(-?\d+(?:[.,]\d+)?)\s*[-–—]\s*(-?\d+(?:[.,]\d+)?)$/);
+  const printed = value.value.trim();
+  const number = Number(printed);
+  if (!Number.isFinite(number) || printed === '') return null;
+  const match = value.referenceRange.trim().match(/^(-?\d+(?:[.,]\d+)?)\s*[-–—]\s*(-?\d+(?:[.,]\d+)?)$/);
   if (!match) return null;
   const low = Number(match[1].replace(',', '.'));
   const high = Number(match[2].replace(',', '.'));
   if (!Number.isFinite(low) || !Number.isFinite(high)) return null;
   const min = Math.min(low, high);
   const max = Math.max(low, high);
-  return value < min || value > max;
+  return number < min || number > max;
+}
+
+/** How many of a test's values sit outside their range. */
+export function labOutOfRangeCount(test: Pick<LabTest, 'values'>): number {
+  return test.values.filter((value) => isOutOfRange(value) === true).length;
 }
 
 /** Groups the log by person, keeping the newest-first order inside each group. */

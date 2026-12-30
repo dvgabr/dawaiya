@@ -6,9 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { LabTest, Person } from '../domain/types';
 import type { ParsedLabRow } from '../domain/labParse';
-import { parseLabSheet } from '../domain/labParse';
+import { guessSheetTitle, parseLabSheet } from '../domain/labParse';
 import { dateKeyOf } from '../domain/time';
-import { t } from '../i18n/strings';
+import { t, valuesCountLabel } from '../i18n/strings';
 import { newId } from '../db/db';
 import { isTextRecognitionAvailable, readSheetText } from '../ocr/textRecognition';
 import { useApp } from '../state/AppState';
@@ -39,6 +39,8 @@ export function LabImportScreen(props: {
     props.initialPersonId ?? (app.people.length === 1 ? app.people[0].id : null),
   );
   const [text, setText] = useState('');
+  // The name the sheet gets: what the heading suggests until the user types one.
+  const [nameTyped, setNameTyped] = useState<string | null>(null);
   const [dropped, setDropped] = useState<Set<number>>(() => new Set());
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -51,6 +53,8 @@ export function LabImportScreen(props: {
 
   const rows = useMemo(() => parseLabSheet(text), [text]);
   const picked = rows.filter((_, index) => !dropped.has(index));
+  const suggestedName = useMemo(() => guessSheetTitle(text), [text]);
+  const testName = nameTyped ?? suggestedName;
 
   const toggle = (index: number) => {
     setDropped((prev) => {
@@ -69,6 +73,7 @@ export function LabImportScreen(props: {
     setError(null);
     setText(scanned);
     setDropped(new Set());
+    setNameTyped(null);
   };
 
   const scan = async (source: 'camera' | 'library') => {
@@ -99,26 +104,32 @@ export function LabImportScreen(props: {
 
   const save = async () => {
     if (!personId || picked.length === 0) return;
+    const name = testName.trim();
+    if (!name) {
+      setError(t(lang, 'labNameRequired'));
+      return;
+    }
     try {
       setBusy(true);
-      const dateKey = dateKeyOf(new Date());
-      const createdAt = new Date().toISOString();
-      for (const row of picked) {
-        const test: LabTest = {
-          id: newId('lab'),
-          personId,
+      // One test, and every row the user kept becomes a value under it.
+      const test: LabTest = {
+        id: newId('lab'),
+        personId,
+        name,
+        dateKey: dateKeyOf(new Date()),
+        place: '',
+        values: picked.map((row) => ({
+          id: newId('labval'),
           name: row.name,
-          dateKey,
-          place: '',
           value: row.value,
           unit: row.unit,
           referenceRange: row.referenceRange,
-          notes: '',
-          createdAt,
-          photos: [],
-        };
-        await app.upsertLab(test);
-      }
+        })),
+        notes: '',
+        createdAt: new Date().toISOString(),
+        photos: [],
+      };
+      await app.upsertLab(test);
       props.onDone(personId);
     } catch {
       setError(t(lang, 'labImportFailed'));
@@ -204,6 +215,22 @@ export function LabImportScreen(props: {
             })}
           </View>
         </Card>
+
+        {rows.length > 0 ? (
+          <Card style={{ marginBottom: space(3) }}>
+            <Field
+              label={t(lang, 'labName')}
+              value={testName}
+              onChangeText={setNameTyped}
+              placeholder={t(lang, 'labNamePlaceholder')}
+              rtl={rtl}
+              hint={t(lang, 'labImportNameHint')}
+            />
+            <AppText variant="tiny" color={palette.muted} rtl={rtl}>
+              {valuesCountLabel(lang, picked.length)}
+            </AppText>
+          </Card>
+        ) : null}
 
         {text.trim().length > 0 ? (
           <View style={{ marginBottom: space(2) }}>

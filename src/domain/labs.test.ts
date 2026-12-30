@@ -2,6 +2,7 @@ import type { LabTest } from './types';
 import {
   groupLabTestsByPerson,
   isOutOfRange,
+  labOutOfRangeCount,
   labReferenceLabel,
   labValueLabel,
   sortLabTests,
@@ -14,9 +15,7 @@ function makeTest(overrides: Partial<LabTest> = {}): LabTest {
     name: 'صورة دم كاملة',
     dateKey: '2026-12-20',
     place: 'معمل النور',
-    value: '12.5',
-    unit: 'g/dL',
-    referenceRange: '10 - 15',
+    values: [],
     notes: '',
     createdAt: '2026-12-20T09:00:00.000Z',
     photos: [],
@@ -99,5 +98,32 @@ describe('groupLabTestsByPerson', () => {
     const groups = groupLabTestsByPerson([a1, a2, b1]);
     expect(groups.get('p1')?.map((test) => test.id)).toEqual(['a2', 'a1']);
     expect(groups.get('p2')?.map((test) => test.id)).toEqual(['b1']);
+  });
+});
+
+describe('labOutOfRangeCount', () => {
+  it('counts the values that sit outside their range, one by one', () => {
+    const test = makeTest({
+      values: [
+        { id: 'v1', name: 'Hemoglobin', value: '11.2', unit: 'g/dL', referenceRange: '12 - 16' },
+        { id: 'v2', name: 'Creatinine', value: '0.9', unit: 'mg/dL', referenceRange: '0.6 - 1.3' },
+        { id: 'v3', name: 'WBCs', value: '13', unit: '10^3/µL', referenceRange: '4 - 11' },
+        { id: 'v4', name: 'Color', value: 'Grayish white', unit: '', referenceRange: 'Normal' },
+      ],
+    });
+    expect(labOutOfRangeCount(test)).toBe(2);
+  });
+
+  it('is zero for a test with no values and for ranges it cannot judge', () => {
+    expect(labOutOfRangeCount(makeTest())).toBe(0);
+    expect(
+      labOutOfRangeCount(
+        makeTest({
+          values: [
+            { id: 'v1', name: 'CRP', value: '150', unit: 'mg/L', referenceRange: '< 200' },
+          ],
+        }),
+      ),
+    ).toBe(0);
   });
 });

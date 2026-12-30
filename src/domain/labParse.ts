@@ -544,3 +544,53 @@ export function parseLabSheet(raw: string): ParsedLabRow[] {
   }
   return rows;
 }
+
+/* ------------------------------------------------------------- the name */
+
+/** A lab's own name on the letterhead, never the name of the test. */
+const LAB_NAME =
+  /(معمل|معامل|مختبر|مركز تحاليل|مستشفى|عيادة|laborator|\blabs?\b|diagnostic|hospital|clinic)/i;
+
+/** A letterhead line: Latin capitals, a few words, no Arabic. */
+function isLetterhead(line: string): boolean {
+  if (/[\u0600-\u06ff]/.test(line)) return false;
+  if (line !== line.toUpperCase()) return false;
+  return line.split(/\s+/).length <= 3;
+}
+
+/** A line that belongs to the letterhead, the patient block, or a column header. */
+function isSheetHeaderLine(line: string): boolean {
+  if (isFurniture(line)) return true;
+  if (isHeaderKey(leadingKey(line))) return true;
+  return LAB_NAME.test(line);
+}
+
+/**
+ * The name to offer for the sheet: the first line under the letterhead and the
+ * patient block that reads like a heading ("SEMEN ANALYSIS", "صورة دم كاملة").
+ *
+ * A line with a number is a result, a line with a colon or a column gap is a
+ * field or a header row, and the lab's own name is skipped: none of them name
+ * the test. When nothing qualifies the answer is an empty string, and the user
+ * types the name himself rather than getting a wrong one filled in.
+ */
+export function guessSheetTitle(raw: string): string {
+  const lines = normalizeLabText(raw)
+    .split('\n')
+    .map((line) => line.trim())
+    .slice(0, 15);
+  let index = 0;
+  while (index < lines.length && isSheetHeaderLine(lines[index])) index += 1;
+  for (; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (isSheetHeaderLine(line)) continue;
+    if (index < 2 && isLetterhead(line)) continue;
+    if (/\d/.test(line)) continue;
+    if (/[|:]/.test(line)) continue;
+    if (/\s{2,}/.test(line)) continue;
+    if (line.length < 4 || line.length > 42) continue;
+    if (line.split(/\s+/).length > 6) continue;
+    return line;
+  }
+  return '';
+}

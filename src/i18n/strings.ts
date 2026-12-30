@@ -288,7 +288,7 @@ const ar = {
   labImportPickPerson: 'اختار الشخص الأول.',
   labParsedTitle: 'اللي اتقرأ',
   labParsedEmpty: 'مفيش سطور واضحة في النص ده. جرب تلصق جزء تاني من الورقة.',
-  labImportAdd: 'أضف التحاليل المحددة',
+  labImportAdd: 'أضف التحليل بالقيم المختارة',
   labImportFailed: 'مش قدرنا نضيف التحاليل. جرب تاني.',
   labScan: 'صوّر ورقة التحليل',
   labScanHint: 'هنقرا الأرقام والأسماء من الصورة، وتشوفهم تحت قبل ما نضيف أي حاجة.',
@@ -302,6 +302,13 @@ const ar = {
   cameraHint: 'صورة واحدة كل مرة.',
   scanCameraHint: 'صوّر الورقة دلوقتي.',
   scanLibraryHint: 'اختار صورة الورقة من صورك.',
+  labValueName: 'الاسم',
+  labValueNamePlaceholder: 'مثلاً: Hemoglobin',
+  labValueNumber: 'قيمة {n}',
+  labAddValue: 'ضيف قيمة',
+  labRemoveValue: 'امسح القيمة دي',
+  labValuesLess: 'اعرض أقل',
+  labImportNameHint: 'كل القيم اللي هتختارها هتتسجل تحت الاسم ده.',
 } as const;
 
 export type StringKey = keyof typeof ar;
@@ -593,7 +600,7 @@ const en: Record<StringKey, string> = {
   labImportPickPerson: 'Pick a person first.',
   labParsedTitle: 'What we read',
   labParsedEmpty: 'No clear rows in this text yet. Try pasting another part of the sheet.',
-  labImportAdd: 'Add the selected tests',
+  labImportAdd: 'Add the test with the selected values',
   labImportFailed: 'Could not add the tests. Try again.',
   labScan: 'Photograph the sheet',
   labScanHint: 'We read the numbers and names from the photo, and you see them below before anything is added.',
@@ -607,6 +614,13 @@ const en: Record<StringKey, string> = {
   cameraHint: 'One photo at a time.',
   scanCameraHint: 'Photograph the sheet now.',
   scanLibraryHint: 'Pick the sheet from your photos.',
+  labValueName: 'Name',
+  labValueNamePlaceholder: 'e.g. Hemoglobin',
+  labValueNumber: 'Value {n}',
+  labAddValue: 'Add a value',
+  labRemoveValue: 'Remove this value',
+  labValuesLess: 'Show fewer',
+  labImportNameHint: 'Every value you select is saved under this name.',
 };
 
 const dictionaries: Record<Lang, Record<StringKey, string>> = { ar, en };
@@ -744,6 +758,34 @@ export function medsCountLabel(lang: Lang, count: number): string {
   if (count === 2) return 'دواءان';
   if (count <= 10) return `${count} أدوية`;
   return `${count} دواءً`;
+}
+
+export function valuesCountLabel(lang: Lang, count: number): string {
+  if (lang === 'en') return count === 1 ? '1 value' : `${count} values`;
+  if (count === 1) return 'قيمة واحدة';
+  if (count === 2) return 'قيمتين';
+  if (count <= 10) return `${count} قيم`;
+  return `${count} قيمة`;
+}
+
+/** The line under a short list: how many values are still folded away. */
+export function moreValuesLabel(lang: Lang, count: number): string {
+  if (lang === 'en') return count === 1 ? '1 more value' : `${count} more values`;
+  if (count === 1) return 'قيمة كمان';
+  if (count === 2) return 'قيمتين كمان';
+  if (count <= 10) return `${count} قيم كمان`;
+  return `${count} قيمة كمان`;
+}
+
+/** How many of a test's values sit outside their range, in the right form. */
+export function outOfRangeCountLabel(lang: Lang, count: number): string {
+  if (lang === 'en') {
+    return count === 1 ? '1 value out of range' : `${count} values out of range`;
+  }
+  if (count === 1) return 'قيمة برا المعدل';
+  if (count === 2) return 'قيمتين برا المعدل';
+  if (count <= 10) return `${count} قيم برا المعدل`;
+  return `${count} قيمة برا المعدل`;
 }
 
 export function peopleCountLabel(lang: Lang, count: number): string {

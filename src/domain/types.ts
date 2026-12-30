@@ -139,7 +139,20 @@ export interface LabPhoto {
   createdAt: string;
 }
 
-/** One lab test: what was measured, when, where, the value, and the sheet. */
+/** One value on a sheet: what was measured, what it read, and the range printed next to it. */
+export interface LabValue {
+  id: string;
+  /** This value's name, e.g. "Hemoglobin". Empty when the test name already says it. */
+  name: string;
+  /** The result as written on the sheet, e.g. "12.5". May be empty. */
+  value: string;
+  /** Unit, e.g. "mg/dL". */
+  unit: string;
+  /** Reference range as printed, e.g. "10 - 15". */
+  referenceRange: string;
+}
+
+/** One lab test: the sheet-level thing (a blood count, kidney function), its values, and the sheet. */
 export interface LabTest {
   id: string;
   personId: string;
@@ -149,12 +162,8 @@ export interface LabTest {
   dateKey: string;
   /** Lab or doctor where it was done. Free text, may be empty. */
   place: string;
-  /** The result as written on the sheet, e.g. "12.5". May be empty. */
-  value: string;
-  /** Unit, e.g. "mg/dL". */
-  unit: string;
-  /** Reference range as printed, e.g. "10 - 15". */
-  referenceRange: string;
+  /** The values under this test, in the order they appear on the sheet. May be empty. */
+  values: LabValue[];
   notes: string;
   createdAt: string;
   photos: LabPhoto[];

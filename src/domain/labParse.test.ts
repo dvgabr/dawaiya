@@ -1,4 +1,10 @@
-import { cleanReference, normalizeLabText, parseLabLine, parseLabSheet } from './labParse';
+import {
+  cleanReference,
+  guessSheetTitle,
+  normalizeLabText,
+  parseLabLine,
+  parseLabSheet,
+} from './labParse';
 import { isOutOfRange } from './labs';
 
 /**
@@ -314,5 +320,30 @@ describe('when it cannot be sure, it says nothing', () => {
 
   it('returns nothing for empty text', () => {
     expect(parseLabSheet('   ')).toEqual([]);
+  });
+});
+
+describe('the name offered for the sheet', () => {
+  it('takes the heading under the letterhead and the patient block', () => {
+    expect(guessSheetTitle(REPORT_PAGE_1)).toBe('SEMEN ANALYSIS');
+  });
+
+  it('offers nothing for a continuation page with no heading of its own', () => {
+    expect(guessSheetTitle(REPORT_PAGE_2)).toBe('');
+  });
+
+  it('takes an Arabic heading', () => {
+    expect(guessSheetTitle(ARABIC_SHEET)).toBe('صورة دم كاملة');
+  });
+
+  it('never offers the lab name, a patient field, a column header or a result', () => {
+    expect(guessSheetTitle(PLAIN_TABLE)).toBe('');
+    expect(
+      guessSheetTitle(['معمل النور للتحاليل الطبية', 'اسم المريض : أحمد جبر', 'النتيجة  الوحدة  المعدل'].join('\n')),
+    ).toBe('');
+  });
+
+  it('keeps a heading that is the first line of the sheet', () => {
+    expect(guessSheetTitle(['وظائف كلى', 'Creatinine : 0.9 mg/dL 0.6 - 1.3'].join('\n'))).toBe('وظائف كلى');
   });
 });
