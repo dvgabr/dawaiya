@@ -356,6 +356,16 @@ const ar = {
   contactEmailHint: 'للمشاكل والاقتراحات',
   contactMobileHint: 'متاح للاتصال',
   contactOpenFailed: 'مش قدرنا نفتح {name} على التليفون ده.',
+  reportFor: 'التقرير لمين؟',
+  reportEveryone: 'كل الأشخاص',
+  reportEveryoneHint: 'تقرير واحد فيه كل اللي في التطبيق.',
+  reportEveryoneWarning: 'التقرير ده فيه كل الأشخاص اللي في التطبيق، مش شخص واحد.',
+  reportSharePdf: 'شارك PDF',
+  reportCopy: 'انسخ النص',
+  reportCopied: 'النص اتنسخ.',
+  reportShareText: 'شارك كنص',
+  reportPdfFailed: 'مش قدرنا نعمل الـ PDF. جرب تاني.',
+  reportCopyFailed: 'مش قدرنا ننسخ. جرب تاني.',
 } as const;
 
 export type StringKey = keyof typeof ar;
@@ -715,6 +725,16 @@ const en: Record<StringKey, string> = {
   contactEmailHint: 'For problems and suggestions',
   contactMobileHint: 'Available for calls',
   contactOpenFailed: 'Could not open {name} on this phone.',
+  reportFor: 'Whose report?',
+  reportEveryone: 'Everyone',
+  reportEveryoneHint: 'One report covering everyone in the app.',
+  reportEveryoneWarning: 'This report covers everyone in the app, not one person.',
+  reportSharePdf: 'Share PDF',
+  reportCopy: 'Copy the text',
+  reportCopied: 'The text is copied.',
+  reportShareText: 'Share as text',
+  reportPdfFailed: 'Could not make the PDF. Try again.',
+  reportCopyFailed: 'Could not copy. Try again.',
 };
 
 const dictionaries: Record<Lang, Record<StringKey, string>> = { ar, en };
