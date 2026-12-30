@@ -28,9 +28,13 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-sqlite",
-      "expo-notifications",
-      "expo-font"
-    ]
+  "expo-sqlite",
+  "expo-notifications",
+  "expo-font",
+  ["expo-image-picker", {
+    "cameraPermission": "دوايا بيستخدم الكاميرا عشان يصوّر ورقة التحليل ويقرا النتائج منها.",
+    "photosPermission": "دوايا بيختار صورة التحليل من صورك."
+  }]
+]
   }
 }

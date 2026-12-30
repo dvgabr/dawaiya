@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { LabTest, Person } from '../domain/types';
@@ -9,6 +10,7 @@ import { parseLabSheet } from '../domain/labParse';
 import { dateKeyOf } from '../domain/time';
 import { t } from '../i18n/strings';
 import { newId } from '../db/db';
+import { isTextRecognitionAvailable, readSheetText } from '../ocr/textRecognition';
 import { useApp } from '../state/AppState';
 import { AppText, Button, Card, Field, SectionTitle, SubHeader } from '../ui/components';
 import { palette, radius, space } from '../ui/theme';
@@ -16,8 +18,9 @@ import { palette, radius, space } from '../ui/theme';
 /**
  * Reading a lab sheet the user pasted in.
  *
- * The phone reads the sheet - Live Text on iOS, Lens on Android - and the text
- * lands here. Every row the parser finds is shown with the line it came from,
+ * Two ways in: the on-device scanner when this build has it, or the phone's own
+ * text selection copied in. Both land in the same list. Every row the parser
+ * finds is shown with the line it came from,
  * and nothing is saved until the user picks the rows and presses the button.
  * The row keeps what was printed, so a value it read wrong is one the user can
  * see and fix instead of a number that quietly ends up in the record.
@@ -37,7 +40,12 @@ export function LabImportScreen(props: {
   const [text, setText] = useState('');
   const [dropped, setDropped] = useState<Set<number>>(() => new Set());
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Hidden rather than broken: in Expo Go, or in a build made before the
+  // scanner was installed, there is no native module to call.
+  const scannerReady = isTextRecognitionAvailable();
 
   const rows = useMemo(() => parseLabSheet(text), [text]);
   const picked = rows.filter((_, index) => !dropped.has(index));
@@ -49,6 +57,48 @@ export function LabImportScreen(props: {
       else next.add(index);
       return next;
     });
+  };
+
+  const applyScanned = (scanned: string) => {
+    if (!scanned) {
+      setError(t(lang, 'labScanEmpty'));
+      return;
+    }
+    setError(null);
+    setText(scanned);
+    setDropped(new Set());
+  };
+
+  const scan = async (source: 'camera' | 'library') => {
+    try {
+      setScanning(true);
+      setError(null);
+      if (source === 'camera') {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) return;
+        const result = await ImagePicker.launchCameraAsync({ quality: 1 });
+        if (result.canceled || !result.assets[0]) return;
+        applyScanned(await readSheetText(result.assets[0].uri));
+      } else {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) return;
+        const result = await ImagePicker.launchImageLibraryAsync({ quality: 1 });
+        if (result.canceled || !result.assets[0]) return;
+        applyScanned(await readSheetText(result.assets[0].uri));
+      }
+    } catch {
+      setError(t(lang, 'labScanFailed'));
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const askToScan = () => {
+    Alert.alert(t(lang, 'labScan'), '', [
+      { text: t(lang, 'cancel'), style: 'cancel' },
+      { text: t(lang, 'fromCamera'), onPress: () => void scan('camera') },
+      { text: t(lang, 'fromLibrary'), onPress: () => void scan('library') },
+    ]);
   };
 
   const save = async () => {
@@ -90,9 +140,29 @@ export function LabImportScreen(props: {
       >
         <SubHeader title={t(lang, 'labImport')} onBack={props.onBack} />
 
+        {scannerReady ? (
+          <Card style={{ marginBottom: space(3) }}>
+            <Button
+              label={t(lang, 'labScan')}
+              icon="camera-outline"
+              variant="tonal"
+              onPress={askToScan}
+              disabled={scanning || busy}
+            />
+            <AppText
+              variant="caption"
+              color={palette.muted}
+              rtl={rtl}
+              style={{ marginTop: space(3) }}
+            >
+              {scanning ? t(lang, 'labScanBusy') : t(lang, 'labScanHint')}
+            </AppText>
+          </Card>
+        ) : null}
+
         <Card style={{ marginBottom: space(3) }}>
           <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
-            {t(lang, 'labImportHint')}
+            {t(lang, scannerReady ? 'labPasteHintScan' : 'labImportHint')}
           </AppText>
           <Field
             label={t(lang, 'labPasteLabel')}

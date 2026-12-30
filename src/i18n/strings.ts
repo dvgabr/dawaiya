@@ -290,6 +290,12 @@ const ar = {
   labParsedEmpty: 'مفيش سطور واضحة في النص ده. جرب تلصق جزء تاني من الورقة.',
   labImportAdd: 'أضف التحاليل المحددة',
   labImportFailed: 'مش قدرنا نضيف التحاليل. جرب تاني.',
+  labScan: 'صوّر ورقة التحليل',
+  labScanHint: 'هنقرا الأرقام والأسماء من الصورة، وتشوفهم تحت قبل ما نضيف أي حاجة.',
+  labScanBusy: 'بنقرا الصورة…',
+  labScanFailed: 'مش قدرنا نقرا الصورة. جرب صورة أوضح أو الصق النص.',
+  labScanEmpty: 'مفيش نص واضح في الصورة دي. جرب صورة أقرب وأوضح.',
+  labPasteHintScan: 'أو الصق نص التحليل لو نسخته من تليفونك.',
 } as const;
 
 export type StringKey = keyof typeof ar;
@@ -583,6 +589,12 @@ const en: Record<StringKey, string> = {
   labParsedEmpty: 'No clear rows in this text yet. Try pasting another part of the sheet.',
   labImportAdd: 'Add the selected tests',
   labImportFailed: 'Could not add the tests. Try again.',
+  labScan: 'Photograph the sheet',
+  labScanHint: 'We read the numbers and names from the photo, and you see them below before anything is added.',
+  labScanBusy: 'Reading the photo…',
+  labScanFailed: 'Could not read the photo. Try a clearer shot, or paste the text.',
+  labScanEmpty: 'No clear text in that photo. Try a closer, sharper shot.',
+  labPasteHintScan: 'Or paste the text if you copied it from your phone.',
 };
 
 const dictionaries: Record<Lang, Record<StringKey, string>> = { ar, en };
