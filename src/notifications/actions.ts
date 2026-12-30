@@ -1,3 +1,5 @@
+import * as Notifications from 'expo-notifications';
+
 import type { AppSettings, DoseSource, DoseStatus, Occurrence } from '../domain/types';
 import { snoozeUntilFrom } from '../domain/schedule';
 import { clearDoseAction, listPeople, recordDoseAction } from '../db/db';
@@ -12,6 +14,24 @@ import {
   scheduleSnoozeReminder,
 } from './scheduler';
 import { notifyStockChange } from './stock';
+
+/**
+ * Takes the notification the user just acted on out of the tray.
+ *
+ * The scheduler does not name its notifications, so the only reliable handle is
+ * the identifier that comes back with the press itself. That is also the right
+ * granularity: it removes the one reminder that was answered and leaves every
+ * other reminder for the day exactly where it is.
+ */
+async function dismissAnsweredNotification(identifier: string | undefined): Promise<void> {
+  if (!identifier) return;
+  try {
+    await Notifications.dismissNotificationAsync(identifier);
+  } catch {
+    // The action is recorded either way; a tray that refuses to clear is not
+    // a reason to fail the press.
+  }
+}
 
 export interface ActionOutcome {
   handled: boolean;
@@ -34,6 +54,8 @@ export function actionToStatus(actionIdentifier: string): DoseStatus | null {
 export async function applyDoseAction(args: {
   actionIdentifier: string;
   data: Record<string, unknown> | null | undefined;
+  /** The identifier of the notification that was pressed, from the response. */
+  notificationId?: string;
   settings: AppSettings;
   source?: DoseSource;
   now?: Date;
@@ -58,6 +80,13 @@ export async function applyDoseAction(args: {
       lang: settings.lang,
     });
   }
+
+  // The press has to be visible on the notification itself, and at once: the
+  // reminder that was answered leaves the tray before anything is re-planned.
+  // A snooze still leaves the new reminder at the new time, because that one is
+  // built from the log by the refresh below, so there is never a moment with
+  // two notifications for the same dose.
+  await dismissAnsweredNotification(args.notificationId);
 
   const refreshed = await refreshScheduledNotifications(settings, now);
 

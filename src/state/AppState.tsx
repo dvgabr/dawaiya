@@ -189,10 +189,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (last && data) {
         const outcome = await applyDoseAction({
           actionIdentifier: last.actionIdentifier,
+          notificationId: last.notification.request.identifier,
           data,
           settings: settingsRef.current,
         });
         if (outcome.handled) await sync();
+        // The press is spent: clearing it stops the next launch from applying
+        // the same tap a second time.
+        await Notifications.clearLastNotificationResponseAsync();
       }
     })().catch(() => {
       if (!cancelled) setReady(true);
@@ -213,6 +217,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       void (async () => {
         const outcome = await applyDoseAction({
           actionIdentifier: response.actionIdentifier,
+          notificationId: response.notification.request.identifier,
           data,
           settings: settingsRef.current,
         });
