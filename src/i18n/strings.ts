@@ -309,6 +309,15 @@ const ar = {
   labRemoveValue: 'امسح القيمة دي',
   labValuesLess: 'اعرض أقل',
   labImportNameHint: 'كل القيم اللي هتختارها هتتسجل تحت الاسم ده.',
+  scanCameraCrop: 'كاميرا + قصّ',
+  scanCameraFast: 'كاميرا على طول',
+  scanLibraryCrop: 'صورة + قصّ',
+  scanLibraryFast: 'صورة على طول',
+  scanCropHint: 'تصوّر الورقة وتقصّها قبل القراءة.',
+  scanNoCropHint: 'من غير قصّ، القراءة تبدأ على طول.',
+  scanPickCropHint: 'تختار صورة من صورك وتقصّها قبل القراءة.',
+  scanPickNoCropHint: 'تختار صورة من صورك زي ما هي.',
+  labScanPhotoKept: 'الصورة اللي اتقرت هتتحفظ مع التحليل.',
 } as const;
 
 export type StringKey = keyof typeof ar;
@@ -621,6 +630,15 @@ const en: Record<StringKey, string> = {
   labRemoveValue: 'Remove this value',
   labValuesLess: 'Show fewer',
   labImportNameHint: 'Every value you select is saved under this name.',
+  scanCameraCrop: 'Camera + crop',
+  scanCameraFast: 'Camera, no crop',
+  scanLibraryCrop: 'Photo + crop',
+  scanLibraryFast: 'Photo, no crop',
+  scanCropHint: 'Photograph the sheet and crop it before reading.',
+  scanNoCropHint: 'No cropping, reading starts right away.',
+  scanPickCropHint: 'Pick a photo and crop it before reading.',
+  scanPickNoCropHint: 'Pick a photo as it is.',
+  labScanPhotoKept: 'The photo that was read is saved with the test.',
 };
 
 const dictionaries: Record<Lang, Record<StringKey, string>> = { ar, en };

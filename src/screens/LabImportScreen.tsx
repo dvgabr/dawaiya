@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,6 +39,8 @@ export function LabImportScreen(props: {
     props.initialPersonId ?? (app.people.length === 1 ? app.people[0].id : null),
   );
   const [text, setText] = useState('');
+  // The photo the text was read from, kept so it can go on the test.
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
   // The name the sheet gets: what the heading suggests until the user types one.
   const [nameTyped, setNameTyped] = useState<string | null>(null);
   const [dropped, setDropped] = useState<Set<number>>(() => new Set());
@@ -76,21 +78,27 @@ export function LabImportScreen(props: {
     setNameTyped(null);
   };
 
-  const scan = async (source: 'camera' | 'library') => {
+  const scan = async (source: 'camera' | 'library', crop: boolean) => {
     try {
       setScanning(true);
       setError(null);
+      // allowsEditing hands the photo to the phone's own crop screen: free-form
+      // on Android, square on iOS. What comes back is the cropped picture, and
+      // that is what gets read and what stays with the test.
+      const options: ImagePicker.ImagePickerOptions = { quality: 1, allowsEditing: crop };
       if (source === 'camera') {
         const permission = await ImagePicker.requestCameraPermissionsAsync();
         if (!permission.granted) return;
-        const result = await ImagePicker.launchCameraAsync({ quality: 1 });
+        const result = await ImagePicker.launchCameraAsync(options);
         if (result.canceled || !result.assets[0]) return;
+        setPhotoUri(result.assets[0].uri);
         applyScanned(await readSheetText(result.assets[0].uri));
       } else {
         const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!permission.granted) return;
-        const result = await ImagePicker.launchImageLibraryAsync({ quality: 1 });
+        const result = await ImagePicker.launchImageLibraryAsync(options);
         if (result.canceled || !result.assets[0]) return;
+        setPhotoUri(result.assets[0].uri);
         applyScanned(await readSheetText(result.assets[0].uri));
       }
     } catch {
@@ -130,6 +138,14 @@ export function LabImportScreen(props: {
         photos: [],
       };
       await app.upsertLab(test);
+      if (photoUri) {
+        // The sheet that was read is kept with the values it gave.
+        try {
+          await app.addLabPhoto(test.id, photoUri);
+        } catch {
+          // The values are saved; the photo can still be added from the test.
+        }
+      }
       props.onDone(personId);
     } catch {
       setError(t(lang, 'labImportFailed'));
@@ -168,6 +184,14 @@ export function LabImportScreen(props: {
             >
               {scanning ? t(lang, 'labScanBusy') : t(lang, 'labScanHint')}
             </AppText>
+            {photoUri ? (
+              <View style={[styles.scanPhoto, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+                <Image source={{ uri: photoUri }} style={styles.scanThumb} />
+                <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ flex: 1 }}>
+                  {t(lang, 'labScanPhotoKept')}
+                </AppText>
+              </View>
+            ) : null}
           </Card>
         ) : null}
 
@@ -286,18 +310,32 @@ export function LabImportScreen(props: {
         rtl={rtl}
         options={[
           {
+            key: 'camera-crop',
+            label: t(lang, 'scanCameraCrop'),
+            hint: t(lang, 'scanCropHint'),
+            icon: 'crop-outline',
+            onPress: () => void scan('camera', true),
+          },
+          {
             key: 'camera',
-            label: t(lang, 'fromCamera'),
-            hint: t(lang, 'scanCameraHint'),
+            label: t(lang, 'scanCameraFast'),
+            hint: t(lang, 'scanNoCropHint'),
             icon: 'camera-outline',
-            onPress: () => void scan('camera'),
+            onPress: () => void scan('camera', false),
+          },
+          {
+            key: 'library-crop',
+            label: t(lang, 'scanLibraryCrop'),
+            hint: t(lang, 'scanPickCropHint'),
+            icon: 'images-outline',
+            onPress: () => void scan('library', true),
           },
           {
             key: 'library',
-            label: t(lang, 'fromLibrary'),
-            hint: t(lang, 'scanLibraryHint'),
-            icon: 'images-outline',
-            onPress: () => void scan('library'),
+            label: t(lang, 'scanLibraryFast'),
+            hint: t(lang, 'scanPickNoCropHint'),
+            icon: 'image-outline',
+            onPress: () => void scan('library', false),
           },
         ]}
       />
@@ -360,6 +398,8 @@ function ParsedRow(props: {
 }
 
 const styles = StyleSheet.create({
+  scanPhoto: { alignItems: 'center', gap: space(2), marginTop: space(3) },
+  scanThumb: { borderRadius: radius.control, height: 56, width: 56 },
   screen: { flex: 1, backgroundColor: palette.bg },
   content: { padding: space(5) },
   people: { flexWrap: 'wrap', gap: space(2) },
