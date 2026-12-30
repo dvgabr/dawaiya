@@ -15,9 +15,9 @@ import {
   Card,
   DatePickerSheet,
   Field,
-  IconButton,
   SubHeader,
 } from '../ui/components';
+import { OptionSheet } from '../ui/OptionSheet';
 import { PhotoViewer } from '../ui/PhotoViewer';
 import { palette, radius, space } from '../ui/theme';
 
@@ -45,6 +45,7 @@ export function LabEditorScreen(props: {
   const [notes, setNotes] = useState(editing?.notes ?? '');
   const [photos, setPhotos] = useState<LabPhoto[]>(editing?.photos ?? []);
   const [pickingDate, setPickingDate] = useState(false);
+  const [pickingPhoto, setPickingPhoto] = useState(false);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,11 +68,18 @@ export function LabEditorScreen(props: {
       } else {
         const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!permission.granted) return;
-        const result = await ImagePicker.launchImageLibraryAsync({ quality: 0.7 });
-        if (!result.canceled && result.assets[0]) {
-          const photo = await app.addLabPhoto(testId, result.assets[0].uri);
-          setPhotos((prev) => [...prev, photo]);
+        const result = await ImagePicker.launchImageLibraryAsync({
+          quality: 0.7,
+          allowsMultipleSelection: true,
+          selectionLimit: 10,
+          orderedSelection: true,
+        });
+        if (result.canceled) return;
+        const added: LabPhoto[] = [];
+        for (const asset of result.assets) {
+          added.push(await app.addLabPhoto(testId, asset.uri));
         }
+        if (added.length > 0) setPhotos((prev) => [...prev, ...added]);
       }
     } catch {
       Alert.alert(t(lang, 'photoFailed'));
@@ -80,13 +88,7 @@ export function LabEditorScreen(props: {
     }
   };
 
-  const askForPhoto = () => {
-    Alert.alert(t(lang, 'addPhoto'), '', [
-      { text: t(lang, 'cancel'), style: 'cancel' },
-      { text: t(lang, 'fromCamera'), onPress: () => void addPhoto('camera') },
-      { text: t(lang, 'fromLibrary'), onPress: () => void addPhoto('library') },
-    ]);
-  };
+  const askForPhoto = () => setPickingPhoto(true);
 
   const removePhoto = (photo: LabPhoto) => {
     setPhotos((prev) => prev.filter((item) => item.id !== photo.id));
@@ -136,7 +138,11 @@ export function LabEditorScreen(props: {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <SubHeader title={t(lang, editing ? 'editLab' : 'addLab')} onBack={props.onDone} />
+        <SubHeader
+          title={t(lang, editing ? 'editLab' : 'addLab')}
+          onBack={props.onDone}
+          backLabel={t(lang, 'back')}
+        />
 
         <Card style={{ marginBottom: space(3) }}>
           <Field
@@ -175,14 +181,26 @@ export function LabEditorScreen(props: {
           <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
             {t(lang, 'labResult')}
           </AppText>
-          <Field
-            label={t(lang, 'labValue')}
-            value={value}
-            onChangeText={setValue}
-            placeholder="12.5"
-            ltr
-          />
-          <Field label={t(lang, 'labUnit')} value={unit} onChangeText={setUnit} placeholder="g/dL" ltr />
+          <View style={[styles.pair, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            <View style={{ flex: 2 }}>
+              <Field
+                label={t(lang, 'labValue')}
+                value={value}
+                onChangeText={setValue}
+                placeholder="12.5"
+                ltr
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Field
+                label={t(lang, 'labUnit')}
+                value={unit}
+                onChangeText={setUnit}
+                placeholder="g/dL"
+                ltr
+              />
+            </View>
+          </View>
           <Field
             label={t(lang, 'labReference')}
             value={referenceRange}
@@ -209,19 +227,13 @@ export function LabEditorScreen(props: {
             <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ flex: 1 }}>
               {t(lang, 'photos')}
             </AppText>
-            <IconButton
-              name="camera-outline"
-              tone="soft"
-              onPress={askForPhoto}
-              size={18}
-              accessibilityLabel={t(lang, 'addPhoto')}
-            />
-          </View>
-          {photos.length === 0 ? (
-            <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ marginTop: space(2) }}>
-              {t(lang, 'labNoPhotos')}
+            <AppText variant="tiny" color={palette.muted} rtl={rtl}>
+              {photos.length > 0
+                ? t(lang, 'photosCount', { n: photos.length })
+                : t(lang, 'labNoPhotos')}
             </AppText>
-          ) : (
+          </View>
+          {photos.length === 0 ? null : (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -248,6 +260,23 @@ export function LabEditorScreen(props: {
               ))}
             </ScrollView>
           )}
+          <Button
+            label={t(lang, 'addPhotos')}
+            icon="images-outline"
+            variant="tonal"
+            compact
+            onPress={askForPhoto}
+            disabled={busy}
+            style={{ marginTop: space(3) }}
+          />
+          <AppText
+            variant="tiny"
+            color={palette.muted}
+            rtl={rtl}
+            style={{ marginTop: space(2) }}
+          >
+            {t(lang, 'multiPhotoHint')}
+          </AppText>
         </Card>
 
         {error ? (
@@ -280,6 +309,28 @@ export function LabEditorScreen(props: {
         rtl={rtl}
         lang={lang}
       />
+      <OptionSheet
+        visible={pickingPhoto}
+        title={t(lang, 'addPhoto')}
+        onClose={() => setPickingPhoto(false)}
+        rtl={rtl}
+        options={[
+          {
+            key: 'camera',
+            label: t(lang, 'fromCamera'),
+            hint: t(lang, 'cameraHint'),
+            icon: 'camera-outline',
+            onPress: () => void addPhoto('camera'),
+          },
+          {
+            key: 'library',
+            label: t(lang, 'fromLibrary'),
+            hint: t(lang, 'multiPhotoHint'),
+            icon: 'images-outline',
+            onPress: () => void addPhoto('library'),
+          },
+        ]}
+      />
       <PhotoViewer
         uris={photos.map((photo) => photo.uri)}
         index={viewerIndex}
@@ -301,6 +352,7 @@ const styles = StyleSheet.create({
     paddingVertical: space(3.5),
   },
   photoHead: { alignItems: 'center', gap: space(2) },
+  pair: { gap: space(2) },
   photos: { gap: space(2), marginTop: space(3) },
   photoWrap: { position: 'relative' },
   photo: { borderRadius: radius.control, height: 88, width: 88 },

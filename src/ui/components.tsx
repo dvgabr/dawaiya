@@ -204,6 +204,8 @@ export function SubHeader(props: {
   title: string;
   onBack?: () => void;
   backIcon?: IconName;
+  /** Spoken label for the back button; it has no text of its own. */
+  backLabel?: string;
   right?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -221,6 +223,7 @@ export function SubHeader(props: {
           name={props.backIcon ?? (rtl ? 'chevron-forward' : 'chevron-back')}
           onPress={props.onBack}
           tone="soft"
+          accessibilityLabel={props.backLabel}
         />
       ) : null}
       <AppText variant="title" style={{ flex: 1 }} numberOfLines={1}>

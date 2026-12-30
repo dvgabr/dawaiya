@@ -60,6 +60,7 @@ export function LabsScreen(props: {
         <SubHeader
           title={t(lang, 'labs')}
           onBack={props.onBack}
+          backLabel={t(lang, 'back')}
           right={
             <View style={[styles.headActions, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
               <IconButton
@@ -157,11 +158,11 @@ export function LabsScreen(props: {
                               color={flag === true ? palette.danger : palette.ink}
                               numberOfLines={1}
                             >
-                              {value}
+                              {`\u200E${value}\u200E`}
                             </AppText>
                             {unit ? (
                               <AppText variant="caption" color={palette.muted}>
-                                {unit}
+                                {`\u200E${unit}\u200E`}
                               </AppText>
                             ) : null}
                           </View>

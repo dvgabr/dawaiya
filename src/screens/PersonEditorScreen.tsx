@@ -63,6 +63,7 @@ export function PersonEditorScreen(props: { person?: Person; onDone: () => void 
         <SubHeader
           title={editing ? t(lang, 'editPerson') : t(lang, 'addPerson')}
           onBack={props.onDone}
+          backLabel={t(lang, 'back')}
           backIcon="close"
           style={{ marginBottom: space(6) }}
         />

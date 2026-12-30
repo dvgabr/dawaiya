@@ -133,6 +133,7 @@ export function VisitEditorScreen(props: {
         <SubHeader
           title={editing ? t(lang, 'editVisit') : t(lang, 'addVisit')}
           onBack={props.onDone}
+          backLabel={t(lang, 'back')}
           backIcon="close"
           style={{ marginBottom: space(5) }}
         />

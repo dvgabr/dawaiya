@@ -174,6 +174,7 @@ export function VisitsListScreen(props: {
         <SubHeader
           title={t(lang, 'visits')}
           onBack={props.onBack}
+          backLabel={t(lang, 'back')}
           right={
             <IconButton
               name="add"

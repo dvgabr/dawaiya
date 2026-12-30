@@ -121,6 +121,7 @@ export function MedicationScreen(props: {
         <SubHeader
           title={editing ? t(lang, 'editMed') : t(lang, 'addMed')}
           onBack={props.onDone}
+          backLabel={t(lang, 'back')}
           backIcon="close"
           style={{ marginBottom: space(5) }}
         />

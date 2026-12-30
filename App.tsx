@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { I18nManager, Pressable, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { BackHandler, I18nManager, Pressable, StyleSheet, View } from 'react-native';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -13,6 +13,15 @@ import {
 } from '@expo-google-fonts/readex-pro';
 
 import type { Person } from './src/domain/types';
+import type { Route, Tab } from './src/domain/navigation';
+import {
+  canGoBack,
+  createStack,
+  popRoute,
+  pushRoute,
+  resetStack,
+  stackAfterImport,
+} from './src/domain/navigation';
 import { t } from './src/i18n/strings';
 import { AppProvider, useApp } from './src/state/AppState';
 import { AnalyticsScreen } from './src/screens/AnalyticsScreen';
@@ -37,20 +46,6 @@ import { gradients, palette, shadows, space } from './src/ui/theme';
 I18nManager.allowRTL(false);
 I18nManager.forceRTL(false);
 
-type Tab = 'today' | 'people' | 'analytics' | 'settings';
-
-type Route =
-  | { name: 'tabs' }
-  | { name: 'person'; personId: string }
-  | { name: 'personEditor'; personId?: string }
-  | { name: 'medication'; personId: string; medId?: string }
-  | { name: 'visit'; personId: string; visitId?: string; from?: 'visits' }
-  | { name: 'visits'; personId?: string }
-  | { name: 'labs'; personId?: string }
-  | { name: 'labImport'; personId?: string }
-  | { name: 'labEditor'; personId: string; testId?: string; from?: 'labs' }
-  | { name: 'personAnalytics'; personId: string };
-
 const TAB_ICONS: Record<Tab, IconName> = {
   today: 'today-outline',
   people: 'people-outline',
@@ -70,22 +65,34 @@ function Shell() {
   const { lang, rtl } = app;
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('today');
-  const [route, setRoute] = useState<Route>({ name: 'tabs' });
+  // The screens the user came through, so hardware back has somewhere to go.
+  const [stack, setStack] = useState<Route[]>(createStack);
+  const route = stack[stack.length - 1] ?? { name: 'tabs' as const };
 
   const findPerson = (personId?: string): Person | undefined =>
     personId ? app.people.find((item) => item.id === personId) : undefined;
 
-  const goTabs = () => setRoute({ name: 'tabs' });
+  const navigate = (next: Route) => setStack((prev) => pushRoute(prev, next));
+  const goBack = useCallback(() => setStack((prev) => popRoute(prev)), []);
+
+  // Android's hardware back: one screen back, and at the root let the system
+  // close the app the way it is meant to. Open sheets and viewers take the
+  // event first through their own modal.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!canGoBack(stack)) return false;
+      setStack((prev) => popRoute(prev));
+      return true;
+    });
+    return () => subscription.remove();
+  }, [stack]);
 
   const body = (() => {
     if (route.name === 'personEditor') {
       return (
         <PersonEditorScreen
           person={findPerson(route.personId)}
-          onDone={() => {
-            if (route.personId) setRoute({ name: 'person', personId: route.personId });
-            else goTabs();
-          }}
+          onDone={goBack}
         />
       );
     }
@@ -94,24 +101,24 @@ function Shell() {
       if (!found) {
         return (
           <TodayScreen
-            onOpenPerson={(id) => setRoute({ name: 'person', personId: id })}
-            onAddPerson={() => setRoute({ name: 'personEditor' })}
-            onQuickAdd={(id) => setRoute({ name: 'medication', personId: id })}
+            onOpenPerson={(id) => navigate({ name: 'person', personId: id })}
+            onAddPerson={() => navigate({ name: 'personEditor' })}
+            onQuickAdd={(id) => navigate({ name: 'medication', personId: id })}
           />
         );
       }
       return (
         <PersonScreen
           person={found}
-          onBack={goTabs}
-          onEditPerson={() => setRoute({ name: 'personEditor', personId: found.id })}
-          onAddMed={() => setRoute({ name: 'medication', personId: found.id })}
-          onEditMed={(medId) => setRoute({ name: 'medication', personId: found.id, medId })}
-          onAddVisit={() => setRoute({ name: 'visit', personId: found.id })}
-          onEditVisit={(visitId) => setRoute({ name: 'visit', personId: found.id, visitId })}
-          onOpenAnalytics={() => setRoute({ name: 'personAnalytics', personId: found.id })}
-          onOpenVisits={() => setRoute({ name: 'visits', personId: found.id })}
-          onOpenLabs={() => setRoute({ name: 'labs', personId: found.id })}
+          onBack={goBack}
+          onEditPerson={() => navigate({ name: 'personEditor', personId: found.id })}
+          onAddMed={() => navigate({ name: 'medication', personId: found.id })}
+          onEditMed={(medId) => navigate({ name: 'medication', personId: found.id, medId })}
+          onAddVisit={() => navigate({ name: 'visit', personId: found.id })}
+          onEditVisit={(visitId) => navigate({ name: 'visit', personId: found.id, visitId })}
+          onOpenAnalytics={() => navigate({ name: 'personAnalytics', personId: found.id })}
+          onOpenVisits={() => navigate({ name: 'visits', personId: found.id })}
+          onOpenLabs={() => navigate({ name: 'labs', personId: found.id })}
         />
       );
     }
@@ -119,10 +126,10 @@ function Shell() {
       return (
         <VisitsListScreen
           initialPersonId={route.personId ?? null}
-          onBack={goTabs}
-          onAdd={(personId) => setRoute({ name: 'visit', personId, from: 'visits' })}
+          onBack={goBack}
+          onAdd={(personId) => navigate({ name: 'visit', personId, from: 'visits' })}
           onEdit={(personId, visitId) =>
-            setRoute({ name: 'visit', personId, visitId, from: 'visits' })
+            navigate({ name: 'visit', personId, visitId, from: 'visits' })
           }
         />
       );
@@ -131,11 +138,11 @@ function Shell() {
       return (
         <LabsScreen
           initialPersonId={route.personId ?? null}
-          onBack={goTabs}
-          onAdd={(personId) => setRoute({ name: 'labEditor', personId, from: 'labs' })}
-          onImport={(personId) => setRoute({ name: 'labImport', personId: personId ?? undefined })}
+          onBack={goBack}
+          onAdd={(personId) => navigate({ name: 'labEditor', personId, from: 'labs' })}
+          onImport={(personId) => navigate({ name: 'labImport', personId: personId ?? undefined })}
           onEdit={(personId, testId) =>
-            setRoute({ name: 'labEditor', personId, testId, from: 'labs' })
+            navigate({ name: 'labEditor', personId, testId, from: 'labs' })
           }
         />
       );
@@ -144,8 +151,8 @@ function Shell() {
       return (
         <LabImportScreen
           initialPersonId={route.personId ?? null}
-          onBack={() => setRoute({ name: 'labs', personId: route.personId })}
-          onDone={(personId) => setRoute({ name: 'labs', personId })}
+          onBack={goBack}
+          onDone={(personId) => setStack((prev) => stackAfterImport(prev, personId))}
         />
       );
     }
@@ -155,13 +162,7 @@ function Shell() {
         <LabEditorScreen
           personId={route.personId}
           test={test}
-          onDone={() =>
-            setRoute(
-              route.from === 'labs'
-                ? { name: 'labs', personId: route.personId }
-                : { name: 'person', personId: route.personId },
-            )
-          }
+          onDone={goBack}
         />
       );
     }
@@ -173,23 +174,17 @@ function Shell() {
         <VisitEditorScreen
           personId={route.personId}
           visit={visit}
-          onDone={() =>
-            setRoute(
-              route.from === 'visits'
-                ? { name: 'visits', personId: route.personId }
-                : { name: 'person', personId: route.personId },
-            )
-          }
+          onDone={goBack}
         />
       );
     }
     if (route.name === 'personAnalytics') {
       const found = findPerson(route.personId);
-      if (!found) return <TodayScreen onOpenPerson={(id) => setRoute({ name: 'person', personId: id })} onAddPerson={() => setRoute({ name: 'personEditor' })} onQuickAdd={(id) => setRoute({ name: 'medication', personId: id })} />;
+      if (!found) return <TodayScreen onOpenPerson={(id) => navigate({ name: 'person', personId: id })} onAddPerson={() => navigate({ name: 'personEditor' })} onQuickAdd={(id) => navigate({ name: 'medication', personId: id })} />;
       return (
         <PersonAnalyticsScreen
           person={found}
-          onBack={() => setRoute({ name: 'person', personId: found.id })}
+          onBack={goBack}
         />
       );
     }
@@ -199,15 +194,15 @@ function Shell() {
         <MedicationScreen
           personId={route.personId}
           medication={med}
-          onDone={() => setRoute({ name: 'person', personId: route.personId })}
+          onDone={goBack}
         />
       );
     }
     if (tab === 'people') {
       return (
         <PeopleScreen
-          onOpenPerson={(id) => setRoute({ name: 'person', personId: id })}
-          onAddPerson={() => setRoute({ name: 'personEditor' })}
+          onOpenPerson={(id) => navigate({ name: 'person', personId: id })}
+          onAddPerson={() => navigate({ name: 'personEditor' })}
         />
       );
     }
@@ -215,9 +210,9 @@ function Shell() {
     if (tab === 'settings') return <SettingsScreen />;
     return (
       <TodayScreen
-        onOpenPerson={(id) => setRoute({ name: 'person', personId: id })}
-        onAddPerson={() => setRoute({ name: 'personEditor' })}
-        onQuickAdd={(id) => setRoute({ name: 'medication', personId: id })}
+        onOpenPerson={(id) => navigate({ name: 'person', personId: id })}
+        onAddPerson={() => navigate({ name: 'personEditor' })}
+        onQuickAdd={(id) => navigate({ name: 'medication', personId: id })}
       />
     );
   })();
@@ -246,7 +241,10 @@ function Shell() {
               return (
                 <Pressable
                   key={item.key}
-                  onPress={() => setTab(item.key)}
+                  onPress={() => {
+                    setTab(item.key);
+                    setStack(resetStack());
+                  }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   style={({ pressed }) => [

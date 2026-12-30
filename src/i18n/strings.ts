@@ -296,6 +296,12 @@ const ar = {
   labScanFailed: 'مش قدرنا نقرا الصورة. جرب صورة أوضح أو الصق النص.',
   labScanEmpty: 'مفيش نص واضح في الصورة دي. جرب صورة أقرب وأوضح.',
   labPasteHintScan: 'أو الصق نص التحليل لو نسخته من تليفونك.',
+  back: 'رجوع',
+  addPhotos: 'ضيف صور',
+  multiPhotoHint: 'تقدر تختار أكتر من صورة مرة واحدة.',
+  cameraHint: 'صورة واحدة كل مرة.',
+  scanCameraHint: 'صوّر الورقة دلوقتي.',
+  scanLibraryHint: 'اختار صورة الورقة من صورك.',
 } as const;
 
 export type StringKey = keyof typeof ar;
@@ -595,6 +601,12 @@ const en: Record<StringKey, string> = {
   labScanFailed: 'Could not read the photo. Try a clearer shot, or paste the text.',
   labScanEmpty: 'No clear text in that photo. Try a closer, sharper shot.',
   labPasteHintScan: 'Or paste the text if you copied it from your phone.',
+  back: 'Back',
+  addPhotos: 'Add photos',
+  multiPhotoHint: 'You can pick several photos at once.',
+  cameraHint: 'One photo at a time.',
+  scanCameraHint: 'Photograph the sheet now.',
+  scanLibraryHint: 'Pick the sheet from your photos.',
 };
 
 const dictionaries: Record<Lang, Record<StringKey, string>> = { ar, en };

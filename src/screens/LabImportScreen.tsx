@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { newId } from '../db/db';
 import { isTextRecognitionAvailable, readSheetText } from '../ocr/textRecognition';
 import { useApp } from '../state/AppState';
 import { AppText, Button, Card, Field, SectionTitle, SubHeader } from '../ui/components';
+import { OptionSheet } from '../ui/OptionSheet';
 import { palette, radius, space } from '../ui/theme';
 
 /**
@@ -41,6 +42,7 @@ export function LabImportScreen(props: {
   const [dropped, setDropped] = useState<Set<number>>(() => new Set());
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [pickingScan, setPickingScan] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Hidden rather than broken: in Expo Go, or in a build made before the
@@ -93,13 +95,7 @@ export function LabImportScreen(props: {
     }
   };
 
-  const askToScan = () => {
-    Alert.alert(t(lang, 'labScan'), '', [
-      { text: t(lang, 'cancel'), style: 'cancel' },
-      { text: t(lang, 'fromCamera'), onPress: () => void scan('camera') },
-      { text: t(lang, 'fromLibrary'), onPress: () => void scan('library') },
-    ]);
-  };
+  const askToScan = () => setPickingScan(true);
 
   const save = async () => {
     if (!personId || picked.length === 0) return;
@@ -138,7 +134,11 @@ export function LabImportScreen(props: {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <SubHeader title={t(lang, 'labImport')} onBack={props.onBack} />
+        <SubHeader
+          title={t(lang, 'labImport')}
+          onBack={props.onBack}
+          backLabel={t(lang, 'back')}
+        />
 
         {scannerReady ? (
           <Card style={{ marginBottom: space(3) }}>
@@ -251,6 +251,29 @@ export function LabImportScreen(props: {
           disabled={busy || personId === null || picked.length === 0}
         />
       </ScrollView>
+
+      <OptionSheet
+        visible={pickingScan}
+        title={t(lang, 'labScan')}
+        onClose={() => setPickingScan(false)}
+        rtl={rtl}
+        options={[
+          {
+            key: 'camera',
+            label: t(lang, 'fromCamera'),
+            hint: t(lang, 'scanCameraHint'),
+            icon: 'camera-outline',
+            onPress: () => void scan('camera'),
+          },
+          {
+            key: 'library',
+            label: t(lang, 'fromLibrary'),
+            hint: t(lang, 'scanLibraryHint'),
+            icon: 'images-outline',
+            onPress: () => void scan('library'),
+          },
+        ]}
+      />
     </View>
   );
 }
