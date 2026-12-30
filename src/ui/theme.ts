@@ -26,6 +26,7 @@ export const radius = { card: 24, sheet: 32, control: 18, small: 14, pill: 999 }
 export const gradients = {
   primary: ['#3B82F6', '#2563EB', '#1D4ED8'] as const,
   indigo: ['#6366F1', '#4F46E5'] as const,
+  teal: ['#14B8A6', '#0D9488', '#0F766E'] as const,
   soft: ['#EEF4FF', '#F8FAFF'] as const,
 } as const;
 
