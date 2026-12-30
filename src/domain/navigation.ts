@@ -20,7 +20,8 @@ export type Route =
   | { name: 'labs'; personId?: string }
   | { name: 'labImport'; personId?: string }
   | { name: 'labEditor'; personId: string; testId?: string; from?: 'labs' }
-  | { name: 'personAnalytics'; personId: string };
+  | { name: 'personAnalytics'; personId: string }
+  | { name: 'info'; page: 'about' | 'privacy' | 'contact' };
 
 export const ROOT_ROUTE: Route = { name: 'tabs' };
 

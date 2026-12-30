@@ -24,6 +24,8 @@ export function ConfirmSheet(props: {
   title: string;
   body?: string;
   icon?: IconName;
+  /** The icon on the destructive button; a bin unless the action is not a delete. */
+  confirmIcon?: IconName;
   confirmLabel: string;
   cancelLabel: string;
   onConfirm: () => void;
@@ -41,7 +43,7 @@ export function ConfirmSheet(props: {
         <View>
           <Button
             label={props.confirmLabel}
-            icon="trash-outline"
+            icon={props.confirmIcon ?? 'trash-outline'}
             variant="danger"
             onPress={props.onConfirm}
           />

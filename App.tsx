@@ -35,6 +35,7 @@ import { VisitsListScreen } from './src/screens/VisitsListScreen';
 import { LabImportScreen } from './src/screens/LabImportScreen';
 import { LabsScreen } from './src/screens/LabsScreen';
 import { LabEditorScreen } from './src/screens/LabEditorScreen';
+import { InfoScreen } from './src/screens/InfoScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { AppText, LoadingScreen, type IconName } from './src/ui/components';
@@ -88,6 +89,15 @@ function Shell() {
   }, [stack]);
 
   const body = (() => {
+    if (route.name === 'info') {
+      return (
+        <InfoScreen
+          page={route.page}
+          onBack={goBack}
+          onOpenPage={(page) => setStack((prev) => [...prev.slice(0, -1), { name: 'info', page }])}
+        />
+      );
+    }
     if (route.name === 'personEditor') {
       return (
         <PersonEditorScreen
@@ -207,7 +217,9 @@ function Shell() {
       );
     }
     if (tab === 'analytics') return <AnalyticsScreen />;
-    if (tab === 'settings') return <SettingsScreen />;
+    if (tab === 'settings') {
+      return <SettingsScreen onOpenInfo={(page) => navigate({ name: 'info', page })} />;
+    }
     return (
       <TodayScreen
         onOpenPerson={(id) => navigate({ name: 'person', personId: id })}

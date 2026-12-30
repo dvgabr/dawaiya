@@ -318,6 +318,27 @@ const ar = {
   scanPickCropHint: 'تختار صورة من صورك وتقصّها قبل القراءة.',
   scanPickNoCropHint: 'تختار صورة من صورك زي ما هي.',
   labScanPhotoKept: 'الصورة اللي اتقرت هتتحفظ مع التحليل.',
+  backup: 'النسخ الاحتياطي',
+  backupHint: 'نسخة واحدة فيها كل حاجة: الناس والأدوية والجرعات والتحاليل بقيمها وصورها والزيارات. بتتحفظ في مجلد تختاره على تليفونك، ومفيش حاجة بتطلع على النت.',
+  backupSave: 'احفظ نسخة',
+  backupRestore: 'رجّع من نسخة',
+  backupBusy: 'لحظة…',
+  backupSaved: 'النسخة اتحفظت: {name}',
+  backupRestored: 'النسخة رجعت: {summary}',
+  backupFailed: 'مش قدرنا نكمّل. جرب تاني.',
+  backupNoFolder: 'اختار مجلد عشان نحفظ فيه.',
+  backupNotFound: 'مفيش نسخة من دوايا في المجلد اللي اخترته.',
+  backupNotOurs: 'الملف ده مش نسخة من دوايا.',
+  backupNewer: 'النسخة دي من إصدار أحدث من التطبيق. نزّل التحديث الأول ورجّعها بعدين.',
+  backupEmpty: 'مفيش حاجة تتحفظ لسه.',
+  backupRestoreTitle: 'ترجّع النسخة دي؟',
+  backupRestoreBody: 'كل اللي عندك دلوقتي هيتمسح ويتحل محله اللي في النسخة: {summary}',
+  backupRestoreConfirm: 'رجّع النسخة',
+  backupNotAndroid: 'الحفظ في مجلد من عندك متاح على أندرويد. على الآيفون النسخة بتتحفظ جوه التطبيق نفسه.',
+  privacy: 'الخصوصية',
+  contactUs: 'تواصل معنا',
+  appVersionLine: 'الإصدار',
+  writeToUs: 'راسلنا',
 } as const;
 
 export type StringKey = keyof typeof ar;
@@ -639,6 +660,27 @@ const en: Record<StringKey, string> = {
   scanPickCropHint: 'Pick a photo and crop it before reading.',
   scanPickNoCropHint: 'Pick a photo as it is.',
   labScanPhotoKept: 'The photo that was read is saved with the test.',
+  backup: 'Backup',
+  backupHint: 'One file with everything: people, medicines, doses, lab tests with their values and photos, and visits. It is saved to a folder you pick on your phone, and nothing leaves the device.',
+  backupSave: 'Save a copy',
+  backupRestore: 'Restore from a copy',
+  backupBusy: 'One moment…',
+  backupSaved: 'Saved: {name}',
+  backupRestored: 'Restored: {summary}',
+  backupFailed: 'Could not finish. Try again.',
+  backupNoFolder: 'Pick a folder to save into.',
+  backupNotFound: 'No Dawaiya backup in the folder you picked.',
+  backupNotOurs: 'That file is not a Dawaiya backup.',
+  backupNewer: 'That backup was written by a newer version of the app. Update first, then restore it.',
+  backupEmpty: 'There is nothing to back up yet.',
+  backupRestoreTitle: 'Restore this copy?',
+  backupRestoreBody: 'Everything on the phone now will be removed and replaced with what is in the copy: {summary}',
+  backupRestoreConfirm: 'Restore',
+  backupNotAndroid: 'Saving to a folder of your own is available on Android. On iPhone the copy is written inside the app.',
+  privacy: 'Privacy',
+  contactUs: 'Contact us',
+  appVersionLine: 'Version',
+  writeToUs: 'Write to us',
 };
 
 const dictionaries: Record<Lang, Record<StringKey, string>> = { ar, en };
@@ -776,6 +818,37 @@ export function medsCountLabel(lang: Lang, count: number): string {
   if (count === 2) return 'دواءان';
   if (count <= 10) return `${count} أدوية`;
   return `${count} دواءً`;
+}
+
+export function labsCountLabel(lang: Lang, count: number): string {
+  if (lang === 'en') return count === 1 ? '1 test' : `${count} tests`;
+  if (count === 1) return 'تحليل واحد';
+  if (count === 2) return 'تحليلين';
+  if (count <= 10) return `${count} تحاليل`;
+  return `${count} تحليل`;
+}
+
+/** The one-line picture of a backup, in the forms Arabic needs. */
+export function backupCountsLabel(
+  lang: Lang,
+  counts: { people: number; medications: number; labTests: number; photos: number },
+): string {
+  return [
+    peopleCountLabel(lang, counts.people),
+    medsCountLabel(lang, counts.medications),
+    labsCountLabel(lang, counts.labTests),
+    photosCountLabel(lang, counts.photos),
+  ].join(' · ');
+}
+
+export function missingPhotosLabel(lang: Lang, count: number): string {
+  if (lang === 'en') {
+    return count === 1 ? '1 photo was already missing' : `${count} photos were already missing`;
+  }
+  if (count === 1) return 'صورة واحدة كانت ناقصة';
+  if (count === 2) return 'صورتين كانوا ناقصين';
+  if (count <= 10) return `${count} صور كانوا ناقصين`;
+  return `${count} صورة كانت ناقصة`;
 }
 
 export function photosCountLabel(lang: Lang, count: number): string {
