@@ -151,17 +151,18 @@ export function infoSections(page: InfoPage, lang: Lang): InfoSection[] {
 }
 
 /**
- * Where "Contact us" writes to.
+ * How people reach him.
  *
- * Empty until Ahmed decides which address (or form link) he wants to publish:
- * an address invented here would be a lie in the one screen where trust is the
- * whole point. While it is empty the screen shows a marked line instead of a
- * button that goes nowhere. Filling it in is this one string.
+ * These are the details he sent, used exactly as given: the WhatsApp link is a
+ * username link (wa.me/@handle), not a phone number, so it is opened as it is
+ * rather than converted. The mobile number is the one he wants published, which
+ * is not the same line he happens to text from - nothing here is corrected
+ * against anything else.
  */
-export const SUPPORT_EMAIL = '';
-
-/** The line shown in place of the address while it is not set yet. */
-export const SUPPORT_EMAIL_PENDING: Record<Lang, string> = {
-  ar: 'بريد التواصل لسه بيتحدد. هيتحط هنا أول ما يتقرر.',
-  en: 'The contact address is still being decided. It will appear here as soon as it is set.',
-};
+export const WHATSAPP_URL = 'https://wa.me/@ahmdgbr';
+export const WHATSAPP_DISPLAY = '@ahmdgbr';
+export const CONTACT_PHONE = '+201120223494';
+export const CONTACT_PHONE_DISPLAY = '+20 112 022 3494';
+export const LINKEDIN_URL = 'https://www.linkedin.com/in/dvgabr/';
+export const LINKEDIN_DISPLAY = 'linkedin.com/in/dvgabr';
+export const CONTACT_EMAIL = 'ahmdgabrr@gmail.com';

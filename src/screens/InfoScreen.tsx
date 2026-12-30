@@ -4,8 +4,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  SUPPORT_EMAIL,
-  SUPPORT_EMAIL_PENDING,
+  CONTACT_EMAIL,
+  CONTACT_PHONE,
+  CONTACT_PHONE_DISPLAY,
+  LINKEDIN_DISPLAY,
+  LINKEDIN_URL,
+  WHATSAPP_DISPLAY,
+  WHATSAPP_URL,
   infoSections,
   type InfoPage,
 } from '../content/info';
@@ -29,6 +34,15 @@ const PAGE_ICON: Record<InfoPage, IconName> = {
  * the content file, the design comes from here, so a page can be reworded
  * without touching a component.
  */
+type ContactRow = {
+  key: string;
+  label: string;
+  value: string;
+  icon: IconName;
+  /** Every address to try, in order; empty means the row has nothing to open yet. */
+  targets: string[];
+};
+
 export function InfoScreen(props: {
   page: InfoPage;
   onBack: () => void;
@@ -38,7 +52,62 @@ export function InfoScreen(props: {
   const { lang, rtl } = app;
   const insets = useSafeAreaInsets();
   const sections = infoSections(props.page, lang);
+  const [linkProblem, setLinkProblem] = React.useState<string | null>(null);
   const version = `${t(lang, 'version', { v: '1.0.0' })} · ${Platform.OS}`;
+
+  /**
+   * Opens the first address that the phone accepts.
+   *
+   * WhatsApp first asks the app, then the web page, so a phone without it still
+   * reaches the chat. Anything that opens nothing at all says so on the screen:
+   * a row that does nothing when tapped is the one failure this app refuses to
+   * have.
+   */
+  const open = async (label: string, targets: string[]) => {
+    setLinkProblem(null);
+    for (const target of targets) {
+      try {
+        await Linking.openURL(target);
+        return;
+      } catch {
+        // Try the next form of the same address.
+      }
+    }
+    setLinkProblem(t(lang, 'contactOpenFailed', { name: label }));
+  };
+
+  const mailSubject = encodeURIComponent(`${t(lang, 'appName')} · ${version}`);
+
+  const contactRows: ContactRow[] = [
+    {
+      key: 'whatsapp',
+      label: t(lang, 'contactWhatsApp'),
+      value: WHATSAPP_DISPLAY,
+      icon: 'logo-whatsapp',
+      targets: [WHATSAPP_URL],
+    },
+    {
+      key: 'mobile',
+      label: t(lang, 'contactMobile'),
+      value: CONTACT_PHONE_DISPLAY,
+      icon: 'call-outline',
+      targets: [`tel:${CONTACT_PHONE}`],
+    },
+    {
+      key: 'linkedin',
+      label: t(lang, 'contactLinkedIn'),
+      value: LINKEDIN_DISPLAY,
+      icon: 'logo-linkedin',
+      targets: [LINKEDIN_URL],
+    },
+    {
+      key: 'email',
+      label: t(lang, 'contactEmail'),
+      value: CONTACT_EMAIL,
+      icon: 'mail-outline',
+      targets: [`mailto:${CONTACT_EMAIL}?subject=${mailSubject}`],
+    },
+  ];
 
   return (
     <View style={styles.screen}>
@@ -90,35 +159,57 @@ export function InfoScreen(props: {
               {version}
             </AppText>
             <View style={styles.divider} />
-            {SUPPORT_EMAIL ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t(lang, 'writeToUs')}
-                onPress={() => {
-                  const subject = encodeURIComponent(`${t(lang, 'appName')} · ${version}`);
-                  void Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${subject}`);
-                }}
-                style={({ pressed }) => [
-                  styles.mailRow,
-                  { flexDirection: rtl ? 'row-reverse' : 'row', opacity: pressed ? 0.8 : 1 },
-                ]}
+            {contactRows.map((row) => {
+              return (
+                <Pressable
+                  key={row.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={row.label}
+                  onPress={() => void open(row.label, row.targets)}
+                  style={({ pressed }) => [
+                    styles.mailRow,
+                    {
+                      flexDirection: rtl ? 'row-reverse' : 'row',
+                      opacity: pressed ? 0.7 : 1,
+                      paddingVertical: space(2),
+                    },
+                  ]}
+                >
+                  <Ionicons name={row.icon} size={18} color={palette.primary} />
+                  <AppText variant="bodyStrong" rtl={rtl} style={{ flex: 1 }}>
+                    {row.label}
+                  </AppText>
+                  <AppText
+                    variant="tiny"
+                    color={palette.muted}
+                    numberOfLines={2}
+                    style={{
+                      maxWidth: '58%',
+                      textAlign: rtl ? 'left' : 'right',
+                      writingDirection: 'ltr',
+                    }}
+                  >
+                    {/* The value is Latin: the marks keep a leading + or @ in front. */}
+                    {`\u200E${row.value}\u200E`}
+                  </AppText>
+                  <Ionicons
+                    name={rtl ? 'chevron-back' : 'chevron-forward'}
+                    size={14}
+                    color={palette.muted}
+                  />
+                </Pressable>
+              );
+            })}
+            {linkProblem ? (
+              <AppText
+                variant="tiny"
+                color={palette.danger}
+                rtl={rtl}
+                style={{ marginTop: space(2) }}
               >
-                <Ionicons name="mail-outline" size={18} color={palette.primary} />
-                <AppText variant="bodyStrong" color={palette.primary} rtl={rtl} style={{ flex: 1 }}>
-                  {t(lang, 'writeToUs')}
-                </AppText>
-                <AppText variant="tiny" color={palette.muted} numberOfLines={1}>
-                  {SUPPORT_EMAIL}
-                </AppText>
-              </Pressable>
-            ) : (
-              <View style={[styles.mailRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
-                <Ionicons name="mail-outline" size={18} color={palette.muted} />
-                <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ flex: 1 }}>
-                  {SUPPORT_EMAIL_PENDING[lang]}
-                </AppText>
-              </View>
-            )}
+                {linkProblem}
+              </AppText>
+            ) : null}
           </Card>
         ) : null}
 

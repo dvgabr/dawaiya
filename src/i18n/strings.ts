@@ -339,6 +339,11 @@ const ar = {
   contactUs: 'تواصل معنا',
   appVersionLine: 'الإصدار',
   writeToUs: 'راسلنا',
+  contactWhatsApp: 'واتساب',
+  contactMobile: 'الموبايل',
+  contactLinkedIn: 'لينكد إن',
+  contactEmail: 'الإيميل',
+  contactOpenFailed: 'مش قدرنا نفتح {name} على التليفون ده.',
 } as const;
 
 export type StringKey = keyof typeof ar;
@@ -681,6 +686,11 @@ const en: Record<StringKey, string> = {
   contactUs: 'Contact us',
   appVersionLine: 'Version',
   writeToUs: 'Write to us',
+  contactWhatsApp: 'WhatsApp',
+  contactMobile: 'Mobile',
+  contactLinkedIn: 'LinkedIn',
+  contactEmail: 'Email',
+  contactOpenFailed: 'Could not open {name} on this phone.',
 };
 
 const dictionaries: Record<Lang, Record<StringKey, string>> = { ar, en };
