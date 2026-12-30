@@ -14,6 +14,8 @@ import type {
   AppSettings,
   DoseLogEntry,
   DoseStatus,
+  LabPhoto,
+  LabTest,
   Lang,
   Medication,
   Occurrence,
@@ -46,6 +48,13 @@ import {
   saveVisit,
   setVisitStatus,
 } from '../db/visits';
+import {
+  addLabPhoto,
+  deleteLabPhoto,
+  deleteLabTest,
+  listLabTests,
+  saveLabTest,
+} from '../db/labs';
 import { persistPhoto, removePhotoFile } from '../db/photos';
 import { applyDoseAction } from '../notifications/actions';
 import {
@@ -68,6 +77,7 @@ interface AppContextValue {
   people: Person[];
   meds: Medication[];
   visits: Visit[];
+  labs: LabTest[];
   log: DoseLogEntry[];
   now: Date;
   dayKey: string;
@@ -85,6 +95,10 @@ interface AppContextValue {
   upsertVisit: (visit: Visit) => Promise<void>;
   removeVisit: (visitId: string) => Promise<void>;
   changeVisitStatus: (visitId: string, status: VisitStatus) => Promise<void>;
+  upsertLab: (test: LabTest) => Promise<void>;
+  removeLab: (testId: string) => Promise<void>;
+  addLabPhoto: (testId: string, sourceUri: string) => Promise<LabPhoto>;
+  removeLabPhoto: (photoId: string, uri: string) => Promise<void>;
   addVisitPhoto: (visitId: string, sourceUri: string) => Promise<VisitPhoto>;
   removeVisitPhoto: (photoId: string, uri: string) => Promise<void>;
   askPermission: () => Promise<boolean>;
@@ -105,6 +119,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [meds, setMeds] = useState<Medication[]>([]);
   const [visits, setVisits] = useState<Visit[]>([]);
+  const [labs, setLabs] = useState<LabTest[]>([]);
   const [log, setLog] = useState<DoseLogEntry[]>([]);
   const [now, setNow] = useState(() => new Date());
   const [permission, setPermission] = useState<Notifications.NotificationPermissionsStatus | null>(
@@ -123,11 +138,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const sync = useCallback(async (at: Date = new Date()) => {
     const seq = ++syncSeq.current;
     const today = dateKeyOf(at);
-    const [entries, medsList, visitList] = await Promise.all([
+    const [entries, medsList, visitList, labList] = await Promise.all([
       // 90 days back so the doctor report can cover three months.
       listLogForRange(addDaysToKey(today, -91), addDaysToKey(today, 1)),
       listMedications(),
       listVisits(),
+      listLabTests(),
     ]);
     // A newer sync (e.g. one triggered after a photo is added) has already
     // published fresher data; never overwrite it with this older result.
@@ -135,6 +151,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setLog(entries);
     setMeds(medsList);
     setVisits(visitList);
+    setLabs(labList);
     setNow(at);
     try {
       const result = await refreshScheduledNotifications(settingsRef.current, at);
@@ -318,6 +335,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [sync],
   );
 
+  const upsertLab = useCallback(
+    async (test: LabTest) => {
+      await saveLabTest(test);
+      await sync();
+    },
+    [sync],
+  );
+
+  const removeLab = useCallback(
+    async (testId: string) => {
+      const existing = labs.find((test) => test.id === testId);
+      await deleteLabTest(testId);
+      if (existing) {
+        await Promise.all(existing.photos.map((photo) => removePhotoFile(photo.uri)));
+      }
+      await sync();
+    },
+    [labs, sync],
+  );
+
+  const addPhotoToLab = useCallback(
+    async (testId: string, sourceUri: string): Promise<LabPhoto> => {
+      const stored = await persistPhoto(sourceUri);
+      const photo = await addLabPhoto(testId, stored);
+      await sync();
+      return photo;
+    },
+    [sync],
+  );
+
+  const removeLabPhotoFromTest = useCallback(
+    async (photoId: string, uri: string) => {
+      await deleteLabPhoto(photoId);
+      await removePhotoFile(uri);
+      await sync();
+    },
+    [sync],
+  );
+
   const addPhotoToVisit = useCallback(
     async (visitId: string, sourceUri: string) => {
       const stored = await persistPhoto(sourceUri);
@@ -376,6 +432,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       people,
       meds,
       visits,
+      labs,
       log,
       now,
       dayKey: dateKeyOf(now),
@@ -395,6 +452,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       changeVisitStatus,
       addVisitPhoto: addPhotoToVisit,
       removeVisitPhoto,
+      upsertLab,
+      removeLab,
+      addLabPhoto: addPhotoToLab,
+      removeLabPhoto: removeLabPhotoFromTest,
       askPermission,
       rebuildReminders,
     }),
@@ -404,6 +465,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       people,
       meds,
       visits,
+      labs,
       log,
       now,
       permission,
@@ -422,6 +484,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       changeVisitStatus,
       addPhotoToVisit,
       removeVisitPhoto,
+      upsertLab,
+      removeLab,
+      addPhotoToLab,
+      removeLabPhotoFromTest,
       askPermission,
       rebuildReminders,
     ],

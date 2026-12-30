@@ -131,6 +131,35 @@ export interface VisitPhoto {
   createdAt: string;
 }
 
+export interface LabPhoto {
+  id: string;
+  testId: string;
+  /** Local file:// path inside the app's document directory. */
+  uri: string;
+  createdAt: string;
+}
+
+/** One lab test: what was measured, when, where, the value, and the sheet. */
+export interface LabTest {
+  id: string;
+  personId: string;
+  /** Test name, e.g. "صورة دم كاملة" or "Vitamin D". */
+  name: string;
+  /** Local calendar day "YYYY-MM-DD". */
+  dateKey: string;
+  /** Lab or doctor where it was done. Free text, may be empty. */
+  place: string;
+  /** The result as written on the sheet, e.g. "12.5". May be empty. */
+  value: string;
+  /** Unit, e.g. "mg/dL". */
+  unit: string;
+  /** Reference range as printed, e.g. "10 - 15". */
+  referenceRange: string;
+  notes: string;
+  createdAt: string;
+  photos: LabPhoto[];
+}
+
 export interface Visit {
   id: string;
   personId: string;

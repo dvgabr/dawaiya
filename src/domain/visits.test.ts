@@ -6,6 +6,8 @@ import {
   isUpcoming,
   nextAppointment,
   sortVisits,
+  splitVisits,
+  upcomingVisitCount,
 } from './visits';
 import { combineDateTime } from './time';
 
@@ -114,5 +116,51 @@ describe('upcoming appointments', () => {
     expect(reminders).toHaveLength(3);
     expect(reminders[0].visitId).toBe('b');
     expect(reminders[0].at.getTime()).toBeLessThan(reminders[1].at.getTime());
+  });
+});
+
+describe('splitVisits', () => {
+  const now = at('2026-12-20', '12:00');
+
+  it('puts open future appointments in upcoming, soonest first', () => {
+    const later = makeVisit({ id: 'later', dateKey: '2026-12-28', timeKey: '10:00' });
+    const sooner = makeVisit({ id: 'sooner', dateKey: '2026-12-22', timeKey: '09:00' });
+    const groups = splitVisits([later, sooner], now);
+    expect(groups.upcoming.map((visit) => visit.id)).toEqual(['sooner', 'later']);
+    expect(groups.past).toHaveLength(0);
+  });
+
+  it('keeps history newest first', () => {
+    const older = makeVisit({ id: 'older', dateKey: '2026-11-01', timeKey: '10:00' });
+    const newer = makeVisit({ id: 'newer', dateKey: '2026-12-10', timeKey: '10:00' });
+    const groups = splitVisits([older, newer], now);
+    expect(groups.past.map((visit) => visit.id)).toEqual(['newer', 'older']);
+  });
+
+  it('treats a past appointment that was never closed as history', () => {
+    const stale = makeVisit({ id: 'stale', dateKey: '2026-12-19', timeKey: '09:00' });
+    expect(splitVisits([stale], now).past.map((visit) => visit.id)).toEqual(['stale']);
+  });
+
+  it('keeps cancelled and done appointments out of upcoming', () => {
+    const cancelled = makeVisit({
+      id: 'cancelled',
+      dateKey: '2026-12-30',
+      status: 'cancelled',
+    });
+    const done = makeVisit({ id: 'done', dateKey: '2026-12-30', status: 'done' });
+    const groups = splitVisits([cancelled, done], now);
+    expect(groups.upcoming).toHaveLength(0);
+    expect(groups.past).toHaveLength(2);
+  });
+
+  it('counts only what is still ahead', () => {
+    const visits = [
+      makeVisit({ id: 'a', dateKey: '2026-12-22' }),
+      makeVisit({ id: 'b', dateKey: '2026-12-23' }),
+      makeVisit({ id: 'c', dateKey: '2026-12-01' }),
+      makeVisit({ id: 'd', dateKey: '2026-12-30', status: 'cancelled' }),
+    ];
+    expect(upcomingVisitCount(visits, now)).toBe(2);
   });
 });

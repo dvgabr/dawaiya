@@ -22,6 +22,10 @@ import { PersonScreen } from './src/screens/PersonScreen';
 import { MedicationScreen } from './src/screens/MedicationScreen';
 import { PersonAnalyticsScreen } from './src/screens/PersonAnalyticsScreen';
 import { VisitEditorScreen } from './src/screens/VisitEditorScreen';
+import { VisitsListScreen } from './src/screens/VisitsListScreen';
+import { LabImportScreen } from './src/screens/LabImportScreen';
+import { LabsScreen } from './src/screens/LabsScreen';
+import { LabEditorScreen } from './src/screens/LabEditorScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { AppText, LoadingScreen, type IconName } from './src/ui/components';
@@ -40,7 +44,11 @@ type Route =
   | { name: 'person'; personId: string }
   | { name: 'personEditor'; personId?: string }
   | { name: 'medication'; personId: string; medId?: string }
-  | { name: 'visit'; personId: string; visitId?: string }
+  | { name: 'visit'; personId: string; visitId?: string; from?: 'visits' }
+  | { name: 'visits'; personId?: string }
+  | { name: 'labs'; personId?: string }
+  | { name: 'labImport'; personId?: string }
+  | { name: 'labEditor'; personId: string; testId?: string; from?: 'labs' }
   | { name: 'personAnalytics'; personId: string };
 
 const TAB_ICONS: Record<Tab, IconName> = {
@@ -102,6 +110,58 @@ function Shell() {
           onAddVisit={() => setRoute({ name: 'visit', personId: found.id })}
           onEditVisit={(visitId) => setRoute({ name: 'visit', personId: found.id, visitId })}
           onOpenAnalytics={() => setRoute({ name: 'personAnalytics', personId: found.id })}
+          onOpenVisits={() => setRoute({ name: 'visits', personId: found.id })}
+          onOpenLabs={() => setRoute({ name: 'labs', personId: found.id })}
+        />
+      );
+    }
+    if (route.name === 'visits') {
+      return (
+        <VisitsListScreen
+          initialPersonId={route.personId ?? null}
+          onBack={goTabs}
+          onAdd={(personId) => setRoute({ name: 'visit', personId, from: 'visits' })}
+          onEdit={(personId, visitId) =>
+            setRoute({ name: 'visit', personId, visitId, from: 'visits' })
+          }
+        />
+      );
+    }
+    if (route.name === 'labs') {
+      return (
+        <LabsScreen
+          initialPersonId={route.personId ?? null}
+          onBack={goTabs}
+          onAdd={(personId) => setRoute({ name: 'labEditor', personId, from: 'labs' })}
+          onImport={(personId) => setRoute({ name: 'labImport', personId: personId ?? undefined })}
+          onEdit={(personId, testId) =>
+            setRoute({ name: 'labEditor', personId, testId, from: 'labs' })
+          }
+        />
+      );
+    }
+    if (route.name === 'labImport') {
+      return (
+        <LabImportScreen
+          initialPersonId={route.personId ?? null}
+          onBack={() => setRoute({ name: 'labs', personId: route.personId })}
+          onDone={(personId) => setRoute({ name: 'labs', personId })}
+        />
+      );
+    }
+    if (route.name === 'labEditor') {
+      const test = route.testId ? app.labs.find((item) => item.id === route.testId) : undefined;
+      return (
+        <LabEditorScreen
+          personId={route.personId}
+          test={test}
+          onDone={() =>
+            setRoute(
+              route.from === 'labs'
+                ? { name: 'labs', personId: route.personId }
+                : { name: 'person', personId: route.personId },
+            )
+          }
         />
       );
     }
@@ -113,7 +173,13 @@ function Shell() {
         <VisitEditorScreen
           personId={route.personId}
           visit={visit}
-          onDone={() => setRoute({ name: 'person', personId: route.personId })}
+          onDone={() =>
+            setRoute(
+              route.from === 'visits'
+                ? { name: 'visits', personId: route.personId }
+                : { name: 'person', personId: route.personId },
+            )
+          }
         />
       );
     }

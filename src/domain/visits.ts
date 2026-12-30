@@ -109,3 +109,36 @@ export const VISIT_STATUS_LABEL_KEYS: Record<VisitStatus, string> = {
   done: 'visitDone',
   cancelled: 'visitCancelled',
 };
+
+export interface VisitGroups {
+  /** Open appointments that have not started yet, soonest first. */
+  upcoming: Visit[];
+  /** Everything else, newest first. */
+  past: Visit[];
+}
+
+/**
+ * Splits a visit list into the two groups the log screen shows. A visit is
+ * upcoming while it still has a time, is not cancelled or done, and has not
+ * started; everything else reads as history, including a planned visit whose
+ * day has passed without being closed.
+ */
+export function splitVisits(visits: readonly Visit[], now: Date): VisitGroups {
+  const upcoming: Visit[] = [];
+  const past: Visit[] = [];
+  for (const visit of visits) {
+    if (isUpcoming(visit, now)) upcoming.push(visit);
+    else past.push(visit);
+  }
+  upcoming.sort((a, b) => {
+    const left = combineDateTime(a.dateKey, a.timeKey ?? '00:00')?.getTime() ?? 0;
+    const right = combineDateTime(b.dateKey, b.timeKey ?? '00:00')?.getTime() ?? 0;
+    return left - right;
+  });
+  return { upcoming, past: sortVisits(past) };
+}
+
+/** How many visits are still ahead, for a badge on the entry point. */
+export function upcomingVisitCount(visits: readonly Visit[], now: Date): number {
+  return visits.reduce((count, visit) => count + (isUpcoming(visit, now) ? 1 : 0), 0);
+}

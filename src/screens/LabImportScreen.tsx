@@ -1,0 +1,269 @@
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { LabTest, Person } from '../domain/types';
+import type { ParsedLabRow } from '../domain/labParse';
+import { parseLabSheet } from '../domain/labParse';
+import { dateKeyOf } from '../domain/time';
+import { t } from '../i18n/strings';
+import { newId } from '../db/db';
+import { useApp } from '../state/AppState';
+import { AppText, Button, Card, Field, SectionTitle, SubHeader } from '../ui/components';
+import { palette, radius, space } from '../ui/theme';
+
+/**
+ * Reading a lab sheet the user pasted in.
+ *
+ * The phone reads the sheet - Live Text on iOS, Lens on Android - and the text
+ * lands here. Every row the parser finds is shown with the line it came from,
+ * and nothing is saved until the user picks the rows and presses the button.
+ * The row keeps what was printed, so a value it read wrong is one the user can
+ * see and fix instead of a number that quietly ends up in the record.
+ */
+export function LabImportScreen(props: {
+  initialPersonId?: string | null;
+  onBack: () => void;
+  onDone: (personId: string) => void;
+}) {
+  const app = useApp();
+  const { lang, rtl } = app;
+  const insets = useSafeAreaInsets();
+
+  const [personId, setPersonId] = useState<string | null>(
+    props.initialPersonId ?? (app.people.length === 1 ? app.people[0].id : null),
+  );
+  const [text, setText] = useState('');
+  const [dropped, setDropped] = useState<Set<number>>(() => new Set());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const rows = useMemo(() => parseLabSheet(text), [text]);
+  const picked = rows.filter((_, index) => !dropped.has(index));
+
+  const toggle = (index: number) => {
+    setDropped((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  };
+
+  const save = async () => {
+    if (!personId || picked.length === 0) return;
+    try {
+      setBusy(true);
+      const dateKey = dateKeyOf(new Date());
+      const createdAt = new Date().toISOString();
+      for (const row of picked) {
+        const test: LabTest = {
+          id: newId('lab'),
+          personId,
+          name: row.name,
+          dateKey,
+          place: '',
+          value: row.value,
+          unit: row.unit,
+          referenceRange: row.referenceRange,
+          notes: '',
+          createdAt,
+          photos: [],
+        };
+        await app.upsertLab(test);
+      }
+      props.onDone(personId);
+    } catch {
+      setError(t(lang, 'labImportFailed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: space(36) + insets.bottom }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <SubHeader title={t(lang, 'labImport')} onBack={props.onBack} />
+
+        <Card style={{ marginBottom: space(3) }}>
+          <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
+            {t(lang, 'labImportHint')}
+          </AppText>
+          <Field
+            label={t(lang, 'labPasteLabel')}
+            value={text}
+            onChangeText={setText}
+            placeholder={t(lang, 'labPastePlaceholder')}
+            rtl={rtl}
+            multiline
+          />
+        </Card>
+
+        <Card style={{ marginBottom: space(3) }}>
+          <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(3) }}>
+            {t(lang, 'labImportPerson')}
+          </AppText>
+          <View style={[styles.people, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+            {app.people.map((person: Person) => {
+              const active = person.id === personId;
+              return (
+                <Pressable
+                  key={person.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={person.name}
+                  onPress={() => setPersonId(person.id)}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: active ? person.color : palette.surfaceSoft,
+                      borderColor: active ? person.color : palette.line,
+                    },
+                  ]}
+                >
+                  <AppText variant="caption" color={active ? palette.white : palette.inkSoft}>
+                    {person.name}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Card>
+
+        {text.trim().length > 0 ? (
+          <View style={{ marginBottom: space(2) }}>
+            <SectionTitle rtl={rtl}>{t(lang, 'labParsedTitle')}</SectionTitle>
+          </View>
+        ) : null}
+
+        {text.trim().length > 0 && rows.length === 0 ? (
+          <Card style={{ marginBottom: space(3) }}>
+            <AppText variant="body" color={palette.muted} rtl={rtl}>
+              {t(lang, 'labParsedEmpty')}
+            </AppText>
+          </Card>
+        ) : null}
+
+        {rows.map((row, index) => {
+          const active = !dropped.has(index);
+          return (
+            <ParsedRow
+              key={`${row.name}-${row.value}-${index}`}
+              row={row}
+              active={active}
+              rtl={rtl}
+              onToggle={() => toggle(index)}
+            />
+          );
+        })}
+
+        {error ? (
+          <AppText variant="caption" color={palette.danger} rtl={rtl} style={{ marginBottom: space(3) }}>
+            {error}
+          </AppText>
+        ) : null}
+
+        {personId === null ? (
+          <AppText variant="caption" color={palette.muted} rtl={rtl} style={{ marginBottom: space(2) }}>
+            {t(lang, 'labImportPickPerson')}
+          </AppText>
+        ) : null}
+
+        <Button
+          label={t(lang, 'labImportAdd')}
+          icon="checkmark"
+          onPress={() => void save()}
+          disabled={busy || personId === null || picked.length === 0}
+        />
+      </ScrollView>
+    </View>
+  );
+}
+
+function ParsedRow(props: {
+  row: ParsedLabRow;
+  active: boolean;
+  rtl: boolean;
+  onToggle: () => void;
+}) {
+  const { row, active, rtl } = props;
+  const valueLabel = [row.value, row.unit].filter(Boolean).join(' ');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={row.name}
+      onPress={props.onToggle}
+      style={({ pressed }) => [
+        styles.row,
+        { flexDirection: rtl ? 'row-reverse' : 'row', opacity: pressed ? 0.85 : 1 },
+      ]}
+    >
+      <View
+        style={[
+          styles.check,
+          {
+            backgroundColor: active ? palette.primary : palette.surfaceSoft,
+            borderColor: active ? palette.primary : palette.line,
+          },
+        ]}
+      >
+        {active ? <Ionicons name="checkmark" size={14} color={palette.white} /> : null}
+      </View>
+      <View style={{ flex: 1 }}>
+        <AppText variant="bodyStrong" rtl={rtl} numberOfLines={2}>
+          {row.name}
+        </AppText>
+        <View style={[styles.meta, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
+          {valueLabel ? (
+            <AppText variant="caption" color={palette.inkSoft} rtl={false}>
+              {valueLabel}
+            </AppText>
+          ) : null}
+          {row.referenceRange ? (
+            <AppText variant="caption" color={palette.muted} rtl={false}>
+              {`${'\u200e'}${row.referenceRange}${'\u200e'}`}
+            </AppText>
+          ) : null}
+        </View>
+        <AppText variant="tiny" color={palette.muted} rtl={rtl} numberOfLines={1}>
+          {row.source}
+        </AppText>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: palette.bg },
+  content: { padding: space(5) },
+  people: { flexWrap: 'wrap', gap: space(2) },
+  chip: {
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    paddingHorizontal: space(4),
+    paddingVertical: space(2),
+  },
+  row: {
+    alignItems: 'center',
+    backgroundColor: palette.surface,
+    borderRadius: radius.card,
+    gap: space(3),
+    marginBottom: space(2),
+    padding: space(4),
+  },
+  check: {
+    alignItems: 'center',
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    height: 24,
+    justifyContent: 'center',
+    width: 24,
+  },
+  meta: { alignItems: 'center', flexWrap: 'wrap', gap: space(2), marginTop: space(1) },
+});

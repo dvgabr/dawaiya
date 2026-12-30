@@ -44,6 +44,8 @@ export function PersonScreen(props: {
   onAddVisit: () => void;
   onEditVisit: (visitId: string) => void;
   onOpenAnalytics: () => void;
+  onOpenVisits: () => void;
+  onOpenLabs: () => void;
 }) {
   const app = useApp();
   const { lang, rtl } = app;
@@ -133,6 +135,56 @@ export function PersonScreen(props: {
             </View>
           ) : null}
         </LinearGradient>
+
+        <Card style={{ marginBottom: space(3), padding: 0 }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={props.onOpenLabs}
+            style={[styles.recordRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
+            <View style={styles.appointmentIcon}>
+              <Ionicons name="flask-outline" size={20} color={palette.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppText variant="bodyStrong" rtl={rtl}>
+                {t(lang, 'labs')}
+              </AppText>
+              <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ marginTop: space(0.5) }}>
+                {t(lang, 'labsEntryHint')}
+              </AppText>
+            </View>
+            <Ionicons
+              name={rtl ? 'chevron-back' : 'chevron-forward'}
+              size={18}
+              color={palette.muted}
+            />
+          </Pressable>
+        </Card>
+
+        <Card style={{ marginBottom: space(3), padding: 0 }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={props.onOpenVisits}
+            style={[styles.recordRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}
+          >
+            <View style={styles.appointmentIcon}>
+              <Ionicons name="calendar-outline" size={20} color={palette.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <AppText variant="bodyStrong" rtl={rtl}>
+                {t(lang, 'visits')}
+              </AppText>
+              <AppText variant="tiny" color={palette.muted} rtl={rtl} style={{ marginTop: space(0.5) }}>
+                {t(lang, 'visitsEntryHint')}
+              </AppText>
+            </View>
+            <Ionicons
+              name={rtl ? 'chevron-back' : 'chevron-forward'}
+              size={18}
+              color={palette.muted}
+            />
+          </Pressable>
+        </Card>
 
         {appointment ? (
           <Card style={{ marginBottom: space(3), padding: space(4) }}>
@@ -317,6 +369,7 @@ const styles = StyleSheet.create({
   times: { flexWrap: 'wrap', gap: space(2), marginTop: space(3.5) },
   meta: { alignItems: 'center', gap: space(1.5), marginTop: space(3.5) },
   appointmentRow: { alignItems: 'center', gap: space(3) },
+  recordRow: { alignItems: 'center', gap: space(3), padding: space(4) },
   footer: {
     position: 'absolute',
     left: 0,

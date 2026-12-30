@@ -14,7 +14,7 @@ import type {
 import { DEFAULT_GRACE_MINUTES, DEFAULT_SNOOZE_MINUTES, DEFAULT_WINDOW_DAYS } from '../domain/schedule';
 
 const DB_NAME = 'dawaiya.db';
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 let database: SQLite.SQLiteDatabase | null = null;
 
@@ -142,6 +142,33 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
     } catch {
       // Column already there.
     }
+  }
+
+  if (current < 6) {
+    // Lab tests: a new log with its own photos.
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS lab_tests (
+        id TEXT PRIMARY KEY NOT NULL,
+        person_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        date_key TEXT NOT NULL,
+        place TEXT NOT NULL DEFAULT '',
+        value TEXT NOT NULL DEFAULT '',
+        unit TEXT NOT NULL DEFAULT '',
+        reference_range TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_lab_tests_person ON lab_tests(person_id);
+      CREATE INDEX IF NOT EXISTS idx_lab_tests_date ON lab_tests(date_key);
+      CREATE TABLE IF NOT EXISTS lab_photos (
+        id TEXT PRIMARY KEY NOT NULL,
+        test_id TEXT NOT NULL,
+        uri TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_lab_photos_test ON lab_photos(test_id);
+    `);
   }
 
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
