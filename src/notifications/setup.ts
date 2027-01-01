@@ -45,21 +45,25 @@ export async function configureNotifications(lang: Lang): Promise<void> {
     });
   }
 
+  // Every button opens the app to the foreground. Android keeps a notification
+  // in the tray after an action button until JS dismisses it, and a killed app
+  // has no JS running; opening the app is what makes the press record the dose
+  // and clear the reminder immediately instead of on the next launch.
   await Notifications.setNotificationCategoryAsync(DOSE_CATEGORY_ID, [
     {
       identifier: ACTION_TAKEN,
       buttonTitle: t(lang, 'taken'),
-      options: { opensAppToForeground: Platform.OS === 'ios' },
+      options: { opensAppToForeground: true },
     },
     {
       identifier: ACTION_SNOOZE,
       buttonTitle: t(lang, 'snooze'),
-      options: { opensAppToForeground: Platform.OS === 'ios' },
+      options: { opensAppToForeground: true },
     },
     {
       identifier: ACTION_SKIP,
       buttonTitle: t(lang, 'skip'),
-      options: { opensAppToForeground: Platform.OS === 'ios', isDestructive: true },
+      options: { opensAppToForeground: true, isDestructive: true },
     },
   ]);
 }

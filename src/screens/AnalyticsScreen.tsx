@@ -22,6 +22,7 @@ import {
 } from '../ui/components';
 import { useRtl } from '../ui/direction';
 import { DoctorReportSheet } from '../ui/DoctorReportSheet';
+import { PersonFilter } from '../ui/PersonFilter';
 import { gradients, palette, radius, shadows, space, tint } from '../ui/theme';
 
 const BUCKET_KEYS: Record<TimeBucket, 'bucketMorning' | 'bucketAfternoon' | 'bucketEvening' | 'bucketNight'> = {
@@ -40,11 +41,24 @@ export function AnalyticsScreen() {
   const { lang, rtl } = app;
   const insets = useSafeAreaInsets();
   const [reporting, setReporting] = useState(false);
+  const [personId, setPersonId] = useState<string | null>(null);
+
+  const selectedPerson = personId
+    ? app.people.find((person) => person.id === personId) ?? null
+    : null;
+  const people = selectedPerson ? [selectedPerson] : app.people;
+  const meds = selectedPerson
+    ? app.meds.filter((med) => med.personId === selectedPerson.id)
+    : app.meds;
+  const personMedIds = new Set(meds.map((med) => med.id));
+  const log = selectedPerson
+    ? app.log.filter((entry) => personMedIds.has(entry.medicationId))
+    : app.log;
 
   const report = buildAnalytics({
-    people: app.people,
-    meds: app.meds,
-    log: app.log,
+    people,
+    meds,
+    log,
     now: app.now,
     graceMinutes: app.settings.graceMinutes,
     days: 30,
@@ -61,6 +75,12 @@ export function AnalyticsScreen() {
       showsVerticalScrollIndicator={false}
     >
       <PageHeader title={t(lang, 'analytics')} />
+
+      {app.people.length > 1 ? (
+        <View style={{ marginBottom: space(4) }}>
+          <PersonFilter value={personId} onChange={setPersonId} />
+        </View>
+      ) : null}
 
       {report.hasHistory ? (
         <Button
@@ -200,18 +220,22 @@ export function AnalyticsScreen() {
             </View>
           </Card>
 
-          <SectionTitle rtl={rtl}>{t(lang, 'perPerson')}</SectionTitle>
-          <Card>
-            {report.people.map((item, index) => (
-              <PersonRow
-                key={item.person.id}
-                item={item}
-                first={index === 0}
-                lang={lang}
-                rtl={rtl}
-              />
-            ))}
-          </Card>
+          {selectedPerson ? null : (
+            <>
+              <SectionTitle rtl={rtl}>{t(lang, 'perPerson')}</SectionTitle>
+              <Card>
+                {report.people.map((item, index) => (
+                  <PersonRow
+                    key={item.person.id}
+                    item={item}
+                    first={index === 0}
+                    lang={lang}
+                    rtl={rtl}
+                  />
+                ))}
+              </Card>
+            </>
+          )}
 
           <SectionTitle rtl={rtl}>{t(lang, 'byTimeOfDay')}</SectionTitle>
           <Card>
@@ -255,7 +279,12 @@ export function AnalyticsScreen() {
         </>
       )}
 
-      <DoctorReportSheet visible={reporting} onClose={() => setReporting(false)} />
+      <DoctorReportSheet
+        key={personId ?? 'everyone'}
+        visible={reporting}
+        personId={personId ?? undefined}
+        onClose={() => setReporting(false)}
+      />
     </ScrollView>
   );
 }

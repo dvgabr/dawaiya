@@ -56,7 +56,10 @@ import {
   saveLabTest,
 } from '../db/labs';
 import { persistPhoto, removePhotoFile } from '../db/photos';
-import { applyDoseAction } from '../notifications/actions';
+import {
+  applyDoseAction,
+  dismissNotificationsForOccurrence,
+} from '../notifications/actions';
 import {
   configureNotifications,
   getPermissionStatus,
@@ -130,12 +133,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const settingsRef = useRef(settings);
   const syncSeq = useRef(0);
+  // Notification responses and syncs share one queue: a foreground sync that
+  // read the log just before a notification action wrote it must not rebuild
+  // the reminder plan afterwards from the stale snapshot.
+  const operationRef = useRef<Promise<unknown>>(Promise.resolve());
+  const handledResponses = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
 
-  const sync = useCallback(async (at: Date = new Date()) => {
+  const enqueue = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
+    const run = operationRef.current.then(task, task);
+    operationRef.current = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }, []);
+
+  const runSync = useCallback(async (at: Date = new Date()) => {
     const seq = ++syncSeq.current;
     const today = dateKeyOf(at);
     const [entries, medsList, visitList, labList] = await Promise.all([
@@ -163,6 +180,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const sync = useCallback(
+    (at?: Date) => enqueue(() => runSync(at)),
+    [enqueue, runSync],
+  );
+
+  const handleNotificationResponse = useCallback(
+    (response: Notifications.NotificationResponse) =>
+      enqueue(async () => {
+        const request = response.notification.request;
+        // The same press reaches both the cold-start lookup and the live
+        // listener; applying it once keeps the reminder plan consistent.
+        const key = `${request.identifier}:${response.actionIdentifier}`;
+        if (handledResponses.current.has(key)) return;
+        handledResponses.current.add(key);
+        try {
+          const data = request.content.data as Record<string, unknown> | undefined;
+          const outcome = await applyDoseAction({
+            actionIdentifier: response.actionIdentifier,
+            notificationId: request.identifier,
+            data,
+            settings: settingsRef.current,
+          });
+          if (outcome.handled) await runSync();
+        } catch (error) {
+          handledResponses.current.delete(key);
+          throw error;
+        }
+      }),
+    [enqueue, runSync],
+  );
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -185,15 +233,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       if (!cancelled) setPermission(current);
       const last = await Notifications.getLastNotificationResponseAsync();
-      const data = last?.notification.request.content.data as Record<string, unknown> | undefined;
-      if (last && data) {
-        const outcome = await applyDoseAction({
-          actionIdentifier: last.actionIdentifier,
-          notificationId: last.notification.request.identifier,
-          data,
-          settings: settingsRef.current,
-        });
-        if (outcome.handled) await sync();
+      if (last) {
+        await handleNotificationResponse(last);
         // The press is spent: clearing it stops the next launch from applying
         // the same tap a second time.
         await Notifications.clearLastNotificationResponseAsync();
@@ -204,7 +245,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [sync]);
+  }, [handleNotificationResponse, sync]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30_000);
@@ -212,20 +253,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      const data = response.notification.request.content.data as Record<string, unknown> | undefined;
-      void (async () => {
-        const outcome = await applyDoseAction({
-          actionIdentifier: response.actionIdentifier,
-          notificationId: response.notification.request.identifier,
-          data,
-          settings: settingsRef.current,
-        });
-        if (outcome.handled) await sync();
-      })();
+      void handleNotificationResponse(response).catch(() => undefined);
     });
     return () => subscription.remove();
-  }, [sync]);
+  }, [ready, handleNotificationResponse]);
 
   useEffect(() => {
     const subscription = RNAppState.addEventListener('change', (state) => {
@@ -255,6 +288,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const snoozeUntil =
         status === 'snoozed' ? snoozeUntilFrom(at, settingsRef.current.snoozeMinutes) : null;
       const result = await recordDoseAction({ occurrence, status, source: 'app', now: at, snoozeUntil });
+      // Marking a dose from the app must clear any reminder for it still in
+      // the tray, or it stays behind looking unanswered.
+      await dismissNotificationsForOccurrence(occurrence);
       if (status === 'taken') {
         await notifyStockChange({
           medicationId: occurrence.medicationId,
@@ -415,12 +451,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return granted;
   }, []);
 
-  const rebuildReminders = useCallback(async () => {
-    const result = await refreshScheduledNotifications(settingsRef.current);
-    setScheduledCount(result.scheduled);
-    setCoverage(result.coverage ? result.coverage.toISOString() : null);
-    return result.scheduled;
-  }, []);
+  const rebuildReminders = useCallback(
+    () =>
+      enqueue(async () => {
+        const result = await refreshScheduledNotifications(settingsRef.current);
+        setScheduledCount(result.scheduled);
+        setCoverage(result.coverage ? result.coverage.toISOString() : null);
+        return result.scheduled;
+      }),
+    [enqueue],
+  );
 
   useEffect(() => {
     void pendingNotificationCount()

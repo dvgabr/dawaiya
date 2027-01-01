@@ -271,6 +271,7 @@ const ar = {
 
   doseActions: 'إجراءات الجرعة',
   remainingToday: 'جرعة فاضلة النهاردة',
+  takenToday: 'جرعات اتاخدت النهاردة',
   dosesTotal: 'من {n}',
   noStockTracking: 'مش متتبع',
   graceHint: 'لو الجرعة عدّت المدة دي من غير تسجيل، بنحسبها فاتت.',
@@ -640,6 +641,7 @@ const en: Record<StringKey, string> = {
 
   doseActions: 'Dose actions',
   remainingToday: 'doses left today',
+  takenToday: 'doses taken today',
   dosesTotal: 'of {n}',
   noStockTracking: 'Not tracked',
   graceHint: 'A dose not recorded within this window counts as missed.',
@@ -963,7 +965,11 @@ export function dosesStockLabel(lang: Lang, count: number): string {
 }
 
 export function missedCountLabel(lang: Lang, count: number): string {
-  if (lang === 'en') return count === 1 ? '1 missed' : `${count} missed`;
+  if (lang === 'en') {
+    if (count === 0) return 'None missed';
+    return count === 1 ? '1 missed' : `${count} missed`;
+  }
+  if (count === 0) return 'ولا جرعة فاتت';
   if (count === 1) return 'جرعة فاتت';
   if (count === 2) return 'جرعتين فاتوا';
   if (count <= 10) return `${count} جرعات فاتوا`;

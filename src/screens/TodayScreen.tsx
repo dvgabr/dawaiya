@@ -11,6 +11,7 @@ import {
   dosesStockLabel,
   formatDateKeyLabel,
   formatTimeParts,
+  missedCountLabel,
   progressLabel,
   t,
 } from '../i18n/strings';
@@ -58,9 +59,10 @@ export function TodayScreen(props: {
   const appointmentTime = appointment?.timeKey
     ? formatTimeParts(appointment.timeKey, lang)
     : null;
+  const taken = plan.reduce((sum, day) => sum + day.counts.taken, 0);
+  const missed = plan.reduce((sum, day) => sum + day.counts.missed, 0);
   const remaining = plan.reduce((sum, day) => sum + day.counts.remaining, 0);
   const total = plan.reduce((sum, day) => sum + day.counts.total, 0);
-  const done = total - remaining;
   const nextParts = next ? formatTimeParts(next.occurrence.timeKey, lang) : null;
 
   return (
@@ -120,24 +122,32 @@ export function TodayScreen(props: {
             <View style={[styles.heroTop, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
               <View style={{ flex: 1 }}>
                 <AppText variant="caption" color={tint(palette.white, 0.8)} rtl={rtl}>
-                  {t(lang, 'remainingToday')}
+                  {t(lang, 'takenToday')}
                 </AppText>
                 <View style={[styles.heroCountRow, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>
                   <AppText variant="display" color={palette.white} rtl={rtl} style={styles.heroNumber}>
-                    {remaining}
+                    {taken}
                   </AppText>
-                  <AppText
-                    variant="caption"
-                    color={tint(palette.white, 0.72)}
-                    rtl={rtl}
-                    style={styles.heroTotal}
-                  >
-                    {t(lang, 'dosesTotal', { n: total })}
-                  </AppText>
+                  <View style={styles.heroTotal}>
+                    <AppText
+                      variant="caption"
+                      color={tint(palette.white, 0.72)}
+                      rtl={rtl}
+                    >
+                      {t(lang, 'dosesTotal', { n: total })}
+                    </AppText>
+                    <AppText
+                      variant="tiny"
+                      color={missed > 0 ? '#FFE0E0' : tint(palette.white, 0.72)}
+                      rtl={rtl}
+                    >
+                      {missedCountLabel(lang, missed)}
+                    </AppText>
+                  </View>
                 </View>
               </View>
               <ProgressRing
-                progress={total === 0 ? 0 : done / total}
+                progress={total === 0 ? 0 : taken / total}
                 size={86}
                 strokeWidth={8}
                 color={palette.white}
@@ -538,7 +548,7 @@ const styles = StyleSheet.create({
   heroTop: { alignItems: 'flex-start', gap: space(2) },
   heroCountRow: { alignItems: 'flex-end', gap: space(2), marginTop: space(1) },
   heroNumber: { fontSize: 54, lineHeight: 62 },
-  heroTotal: { marginBottom: space(3) },
+  heroTotal: { marginBottom: space(3), alignItems: 'flex-start' },
   heroRingInner: {
     alignItems: 'center',
     justifyContent: 'center',

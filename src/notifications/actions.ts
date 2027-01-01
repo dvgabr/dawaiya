@@ -16,20 +16,34 @@ import {
 import { notifyStockChange } from './stock';
 
 /**
- * Takes the notification the user just acted on out of the tray.
- *
- * The scheduler does not name its notifications, so the only reliable handle is
- * the identifier that comes back with the press itself. That is also the right
- * granularity: it removes the one reminder that was answered and leaves every
- * other reminder for the day exactly where it is.
+ * Takes every notification for one dose out of the tray: the one that was
+ * answered plus any earlier reminder or follow-up still sitting there for the
+ * same occurrence. Matching on the dose data (not just the tapped identifier)
+ * also covers the case where the press arrives without a notification id.
  */
-async function dismissAnsweredNotification(identifier: string | undefined): Promise<void> {
-  if (!identifier) return;
+export async function dismissNotificationsForOccurrence(
+  occurrence: Occurrence,
+  identifier?: string,
+): Promise<void> {
+  const ids = new Set<string>();
+  if (identifier) ids.add(identifier);
   try {
-    await Notifications.dismissNotificationAsync(identifier);
+    const presented = await Notifications.getPresentedNotificationsAsync();
+    for (const notification of presented) {
+      const data = notification.request.content.data as Record<string, unknown> | undefined;
+      const shown = data ? occurrenceFromNotificationData(data) : null;
+      if (shown?.key === occurrence.key) ids.add(notification.request.identifier);
+    }
   } catch {
-    // The action is recorded either way; a tray that refuses to clear is not
-    // a reason to fail the press.
+    // Fall back to the identifier from the press when the tray cannot be read.
+  }
+  for (const id of ids) {
+    try {
+      await Notifications.dismissNotificationAsync(id);
+    } catch {
+      // The action is recorded either way; a tray that refuses to clear is not
+      // a reason to fail the press.
+    }
   }
 }
 
@@ -81,12 +95,12 @@ export async function applyDoseAction(args: {
     });
   }
 
-  // The press has to be visible on the notification itself, and at once: the
-  // reminder that was answered leaves the tray before anything is re-planned.
-  // A snooze still leaves the new reminder at the new time, because that one is
-  // built from the log by the refresh below, so there is never a moment with
-  // two notifications for the same dose.
-  await dismissAnsweredNotification(args.notificationId);
+  // The press has to be visible on the notification itself, and at once: every
+  // reminder for the answered dose leaves the tray before anything is
+  // re-planned. A snooze still leaves the new reminder at the new time, because
+  // that one is built from the log by the refresh below, so there is never a
+  // moment with two notifications for the same dose.
+  await dismissNotificationsForOccurrence(occurrence, args.notificationId);
 
   const refreshed = await refreshScheduledNotifications(settings, now);
 

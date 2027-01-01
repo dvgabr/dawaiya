@@ -159,9 +159,25 @@ export interface RefreshResult {
   coverage: Date | null;
 }
 
-export async function refreshScheduledNotifications(
+// Rebuilds are serialized: two overlapping refreshes would both cancel and
+// both schedule, leaving duplicate reminders or cancelling the other's work.
+let refreshChain: Promise<void> = Promise.resolve();
+
+export function refreshScheduledNotifications(
   settings: AppSettings,
   now: Date = new Date(),
+): Promise<RefreshResult> {
+  const run = refreshChain.then(() => rebuildScheduledNotifications(settings, now));
+  refreshChain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+async function rebuildScheduledNotifications(
+  settings: AppSettings,
+  now: Date,
 ): Promise<RefreshResult> {
   const [people, meds] = await Promise.all([listPeople(), listMedications()]);
   const todayKey = dateKeyOf(now);
